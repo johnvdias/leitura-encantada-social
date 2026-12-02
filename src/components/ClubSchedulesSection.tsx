@@ -133,7 +133,7 @@ export function ClubSchedulesSection({ clubId, isCreator }: ClubSchedulesSection
 
           const { data: memberBooks } = await supabase
             .from('books')
-            .select('id, user_id, title, author, reading_progress, current_page')
+            .select('id, user_id, title, author, reading_progress, current_page, reading_status')
             .in('user_id', participantIds);
 
           const normalize = (s: string) => s.trim().toLowerCase();
@@ -141,10 +141,22 @@ export function ClubSchedulesSection({ clubId, isCreator }: ClubSchedulesSection
           const targetAuthor = normalize(schedule.books.author || '');
           const bookIdToUser = new Map<string, string>();
           const bookByUser = new Map<string, { reading_progress: number; current_page: number }>();
+          const bookPriorityByUser = new Map<string, number>();
+          // Uma integrante pode ter mais de um livro na estante com o mesmo
+          // título+autor (ex: releu o livro do clube depois de já ter uma
+          // entrada "Lido" antiga, sem perder aquele registro do saldo de
+          // leituras dela) - sem essa prioridade, qual das duas aparecia no
+          // cronograma dependia só da ordem de retorno da consulta.
+          const STATUS_PRIORITY: Record<string, number> = { reading: 0, want_to_read: 1, completed: 2 };
           for (const b of memberBooks || []) {
             if (normalize(b.title) === targetTitle && normalize(b.author || '') === targetAuthor) {
               bookIdToUser.set(b.id, b.user_id);
-              bookByUser.set(b.user_id, { reading_progress: b.reading_progress || 0, current_page: b.current_page || 0 });
+              const priority = STATUS_PRIORITY[b.reading_status] ?? 1;
+              const existingPriority = bookPriorityByUser.get(b.user_id);
+              if (existingPriority === undefined || priority < existingPriority) {
+                bookByUser.set(b.user_id, { reading_progress: b.reading_progress || 0, current_page: b.current_page || 0 });
+                bookPriorityByUser.set(b.user_id, priority);
+              }
             }
           }
           const bookIds = Array.from(bookIdToUser.keys());
