@@ -79,20 +79,27 @@ export function ClubAwardsSection({ clubId, isCreator }: ClubAwardsSectionProps)
         </h3>
         <p className="text-sm opacity-80">
           {isOpen
-            ? 'Vote nas categorias mais divertidas do clube - um voto por categoria, pode trocar quando quiser até encerrar.'
+            ? 'Vote nas categorias mais divertidas do clube - um voto por categoria, pode trocar quando quiser até encerrar. Só a sua votação fica visível até lá, pra ninguém influenciar ninguém.'
             : 'Votação encerrada - confira as vencedoras de cada categoria!'}
         </p>
       </div>
 
       <Accordion type="multiple" className="space-y-3">
         {CLUB_AWARD_CATEGORIES.map((category) => {
+          // Enquanto a votação está aberta, a política de RLS só devolve o
+          // próprio voto de quem está olhando (ver migration
+          // restrict_club_award_vote_visibility) - então categoryVotes tem
+          // no máximo 1 item aqui, nunca a contagem real das outras. Por
+          // isso a contagem/ranking só é exibida depois de encerrada.
           const categoryVotes = votesForCategory(category.key);
           const totalVotes = categoryVotes.length;
           const myVote = myVoteFor(category.key);
           const countFor = (userId: string) => categoryVotes.filter((v) => v.nominee_id === userId).length;
           const maxVotes = Math.max(0, ...members.map((m) => countFor(m.user_id)));
 
-          const rankedMembers = [...members].sort((a, b) => countFor(b.user_id) - countFor(a.user_id));
+          const rankedMembers = isOpen
+            ? [...members].sort((a, b) => (a.display_name || '').localeCompare(b.display_name || ''))
+            : [...members].sort((a, b) => countFor(b.user_id) - countFor(a.user_id));
 
           return (
             <AccordionItem key={category.key} value={category.key} className="border rounded-lg px-4">
@@ -133,17 +140,19 @@ export function ClubAwardsSection({ clubId, isCreator }: ClubAwardsSectionProps)
                           {isWinner && <Award className="h-4 w-4 text-primary shrink-0" />}
                         </Link>
 
-                        <div className="w-24 shrink-0 space-y-1">
-                          <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
-                            <div
-                              className="h-full rounded-full bg-primary transition-all"
-                              style={{ width: `${percent}%` }}
-                            />
+                        {!isOpen && (
+                          <div className="w-24 shrink-0 space-y-1">
+                            <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
+                              <div
+                                className="h-full rounded-full bg-primary transition-all"
+                                style={{ width: `${percent}%` }}
+                              />
+                            </div>
+                            <p className="text-xs text-muted-foreground text-right">
+                              {count} {count === 1 ? 'voto' : 'votos'}
+                            </p>
                           </div>
-                          <p className="text-xs text-muted-foreground text-right">
-                            {count} {count === 1 ? 'voto' : 'votos'}
-                          </p>
-                        </div>
+                        )}
 
                         {isOpen && (
                           <Button
