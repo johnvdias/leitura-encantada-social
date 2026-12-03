@@ -399,6 +399,76 @@ export type Database = {
           },
         ]
       }
+      club_award_editions: {
+        Row: {
+          closed_at: string | null
+          club_id: string
+          created_at: string
+          created_by: string
+          id: string
+          status: string
+        }
+        Insert: {
+          closed_at?: string | null
+          club_id: string
+          created_at?: string
+          created_by: string
+          id?: string
+          status?: string
+        }
+        Update: {
+          closed_at?: string | null
+          club_id?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_award_editions_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      club_award_votes: {
+        Row: {
+          category_key: string
+          created_at: string
+          edition_id: string
+          id: string
+          nominee_id: string
+          voter_id: string
+        }
+        Insert: {
+          category_key: string
+          created_at?: string
+          edition_id: string
+          id?: string
+          nominee_id: string
+          voter_id: string
+        }
+        Update: {
+          category_key?: string
+          created_at?: string
+          edition_id?: string
+          id?: string
+          nominee_id?: string
+          voter_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_award_votes_edition_id_fkey"
+            columns: ["edition_id"]
+            isOneToOne: false
+            referencedRelation: "club_award_editions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       club_book_poll_options: {
         Row: {
           author: string

@@ -20,6 +20,7 @@ import { ClubInviteDialog } from "@/components/ClubInviteDialog";
 import { ClubBookPollSection } from "@/components/ClubBookPollSection";
 import { ClubRankings } from "@/components/ClubRankings";
 import { ClubCompetitionSection } from "@/components/ClubCompetitionSection";
+import { ClubAwardsSection } from "@/components/ClubAwardsSection";
 
 // Interfaces
 interface Club {
@@ -293,11 +294,12 @@ const ClubePage = () => {
 
       {isMember ? (
         <Tabs defaultValue="discussions">
-          <TabsList className="flex w-full items-center justify-start overflow-x-auto sm:grid sm:grid-cols-6 gap-1">
+          <TabsList className="flex w-full items-center justify-start overflow-x-auto sm:grid sm:grid-cols-7 gap-1">
             <TabsTrigger value="discussions" className="shrink-0">Discussões</TabsTrigger>
             <TabsTrigger value="schedules" className="shrink-0">Cronogramas</TabsTrigger>
             <TabsTrigger value="votacao" className="shrink-0">Sorteio</TabsTrigger>
             <TabsTrigger value="rinha" className="shrink-0">Rinha</TabsTrigger>
+            <TabsTrigger value="oscar" className="shrink-0">Oscar</TabsTrigger>
             <TabsTrigger value="rankings" className="shrink-0">Rankings</TabsTrigger>
             <TabsTrigger value="members" className="shrink-0">Membros ({approvedMembers.length})</TabsTrigger>
           </TabsList>
@@ -321,6 +323,10 @@ const ClubePage = () => {
 
           <TabsContent value="rinha" className="mt-6">
             <ClubCompetitionSection clubId={club.id} />
+          </TabsContent>
+
+          <TabsContent value="oscar" className="mt-6">
+            <ClubAwardsSection clubId={club.id} isCreator={isCreator} />
           </TabsContent>
 
           <TabsContent value="rankings" className="mt-6">
