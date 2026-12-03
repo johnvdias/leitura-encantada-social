@@ -71,6 +71,16 @@ export function ClubAwardsSection({ clubId, isCreator }: ClubAwardsSectionProps)
 
   const isOpen = edition.status === 'open';
 
+  // Só usada depois de encerrada (categoryVotes já traz os votos de todo
+  // mundo nessa hora - ver migration restrict_club_award_vote_visibility).
+  const getCategoryResult = (categoryKey: string) => {
+    const categoryVotes = votesForCategory(categoryKey);
+    const countFor = (userId: string) => categoryVotes.filter((v) => v.nominee_id === userId).length;
+    const maxVotes = Math.max(0, ...members.map((m) => countFor(m.user_id)));
+    const winners = maxVotes > 0 ? members.filter((m) => countFor(m.user_id) === maxVotes) : [];
+    return { countFor, maxVotes, winners, totalVotes: categoryVotes.length };
+  };
+
   return (
     <div className="space-y-6">
       <div className="rounded-xl bg-gradient-enchanted p-6 text-center text-foreground space-y-1">
@@ -80,22 +90,61 @@ export function ClubAwardsSection({ clubId, isCreator }: ClubAwardsSectionProps)
         <p className="text-sm opacity-80">
           {isOpen
             ? 'Vote nas categorias mais divertidas do clube - um voto por categoria, pode trocar quando quiser até encerrar. Só a sua votação fica visível até lá, pra ninguém influenciar ninguém.'
-            : 'Votação encerrada - confira as vencedoras de cada categoria!'}
+            : 'Votação encerrada - essas foram as vencedoras de cada categoria!'}
         </p>
       </div>
+
+      {!isOpen && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {CLUB_AWARD_CATEGORIES.map((category) => {
+            const { winners } = getCategoryResult(category.key);
+            return (
+              <Card key={category.key}>
+                <CardContent className="p-3 flex items-start gap-2">
+                  <span className="text-xl shrink-0">{category.emoji}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold leading-tight">{category.title}</p>
+                    {winners.length === 0 ? (
+                      <p className="text-xs text-muted-foreground mt-1.5">Ninguém votou nessa categoria.</p>
+                    ) : (
+                      <div className="flex flex-wrap gap-2 mt-1.5">
+                        {winners.map((w) => (
+                          <Link
+                            key={w.user_id}
+                            to={`/perfil/${w.user_id}`}
+                            className="flex items-center gap-1.5 hover:underline"
+                          >
+                            <Avatar className="h-6 w-6 shrink-0">
+                              <AvatarImage src={w.avatar_url ?? undefined} />
+                              <AvatarFallback>{w.display_name?.[0] || '?'}</AvatarFallback>
+                            </Avatar>
+                            <span className="text-xs font-medium truncate">{w.display_name || 'Leitora'}</span>
+                            <Award className="h-3.5 w-3.5 text-primary shrink-0" />
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+
+      {!isOpen && (
+        <h4 className="text-sm font-medium text-muted-foreground">Ranking completo por categoria</h4>
+      )}
 
       <Accordion type="multiple" className="space-y-3">
         {CLUB_AWARD_CATEGORIES.map((category) => {
           // Enquanto a votação está aberta, a política de RLS só devolve o
           // próprio voto de quem está olhando (ver migration
-          // restrict_club_award_vote_visibility) - então categoryVotes tem
-          // no máximo 1 item aqui, nunca a contagem real das outras. Por
-          // isso a contagem/ranking só é exibida depois de encerrada.
-          const categoryVotes = votesForCategory(category.key);
-          const totalVotes = categoryVotes.length;
+          // restrict_club_award_vote_visibility) - então countFor/maxVotes
+          // não refletem a contagem real das outras nesse período. Por
+          // isso o ranking/contagem só é exibido depois de encerrada.
           const myVote = myVoteFor(category.key);
-          const countFor = (userId: string) => categoryVotes.filter((v) => v.nominee_id === userId).length;
-          const maxVotes = Math.max(0, ...members.map((m) => countFor(m.user_id)));
+          const { countFor, maxVotes, totalVotes } = getCategoryResult(category.key);
 
           const rankedMembers = isOpen
             ? [...members].sort((a, b) => (a.display_name || '').localeCompare(b.display_name || ''))
