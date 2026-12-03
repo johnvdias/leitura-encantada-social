@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
@@ -22,6 +22,18 @@ export const useClubAwards = (clubId: string, isCreator: boolean) => {
   const [acting, setActing] = useState(false);
   const { user } = useAuth();
   const { toast } = useToast();
+
+  // fetchEdition é chamado de novo a cada voto (e a cada evento realtime
+  // de voto de outra integrante) pra manter a contagem atualizada. Se ele
+  // ligasse "loading" de novo nesses recarregamentos, a tela trocaria pro
+  // spinner por um instante, desmontando o Accordion - o que fazia as
+  // categorias abertas fecharem sozinhas e a página "subir" (o conteúdo
+  // encolhe pro tamanho do spinner). Só o primeiro carregamento (quando
+  // ainda não há nada pra mostrar) deve passar por isso.
+  const hasLoadedOnce = useRef(false);
+  useEffect(() => {
+    hasLoadedOnce.current = false;
+  }, [clubId]);
 
   // O elenco de indicadas vem de club_members (aprovadas, agora) + a
   // criadora - mesmo padrão já usado em ClubSchedulesSection, pra não
@@ -50,7 +62,7 @@ export const useClubAwards = (clubId: string, isCreator: boolean) => {
 
   const fetchEdition = useCallback(async () => {
     if (!clubId || !user) return;
-    setLoading(true);
+    if (!hasLoadedOnce.current) setLoading(true);
     try {
       const { data: editionData, error } = await supabase
         .from('club_award_editions')
@@ -80,6 +92,7 @@ export const useClubAwards = (clubId: string, isCreator: boolean) => {
       console.error('Error fetching club awards edition:', error);
     } finally {
       setLoading(false);
+      hasLoadedOnce.current = true;
     }
   }, [clubId, user]);
 
