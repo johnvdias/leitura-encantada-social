@@ -131,35 +131,35 @@ export function ClubSchedulesSection({ clubId, isCreator }: ClubSchedulesSection
             .in('user_id', participantIds);
           const profileById = new Map((profiles || []).map((p) => [p.user_id, p]));
 
-          const { data: memberBooks } = await supabase
-            .from('books')
-            .select('id, user_id, title, author, reading_progress, current_page, reading_status')
-            .in('user_id', participantIds);
+          // O progresso de livro de cada integrante (current_page/
+          // reading_progress) vem só dessa RPC, nunca de uma consulta
+          // direta à tabela `books` - a política de RLS de `books` só
+          // libera ver o livro de alguém pra quem é dona, amiga aceita
+          // dela, ou se for o exemplar "oficial" do clube
+          // (clubs.current_book_id). O exemplar PRÓPRIO de cada integrante
+          // (a cópia dela na estante, usada pra registrar o progresso)
+          // nunca é esse "oficial", então ficava invisível pra qualquer
+          // colega de clube que não fosse amiga dela - a integrante
+          // aparecia com "-"/0% mesmo tendo terminado o livro. A RPC roda
+          // com privilégio elevado (bypassa essa RLS) depois de confirmar
+          // que quem chamou é integrante aprovada ou criadora do clube do
+          // cronograma, e já escolhe - quando a integrante tem mais de um
+          // livro com o mesmo título+autor (ex: releitura) - o livro
+          // "reading" antes do "completed" antigo, mesmo critério que já
+          // era usado aqui.
+          const { data: progressToday } = await supabase.rpc('get_club_schedule_progress', {
+            p_schedule_id: schedule.id,
+          });
 
-          const normalize = (s: string) => s.trim().toLowerCase();
-          const targetTitle = normalize(schedule.books.title);
-          const targetAuthor = normalize(schedule.books.author || '');
-          const bookIdToUser = new Map<string, string>();
-          const bookByUser = new Map<string, { reading_progress: number; current_page: number }>();
-          const bookPriorityByUser = new Map<string, number>();
-          // Uma integrante pode ter mais de um livro na estante com o mesmo
-          // título+autor (ex: releu o livro do clube depois de já ter uma
-          // entrada "Lido" antiga, sem perder aquele registro do saldo de
-          // leituras dela) - sem essa prioridade, qual das duas aparecia no
-          // cronograma dependia só da ordem de retorno da consulta.
-          const STATUS_PRIORITY: Record<string, number> = { reading: 0, want_to_read: 1, completed: 2 };
-          for (const b of memberBooks || []) {
-            if (normalize(b.title) === targetTitle && normalize(b.author || '') === targetAuthor) {
-              bookIdToUser.set(b.id, b.user_id);
-              const priority = STATUS_PRIORITY[b.reading_status] ?? 1;
-              const existingPriority = bookPriorityByUser.get(b.user_id);
-              if (existingPriority === undefined || priority < existingPriority) {
-                bookByUser.set(b.user_id, { reading_progress: b.reading_progress || 0, current_page: b.current_page || 0 });
-                bookPriorityByUser.set(b.user_id, priority);
-              }
-            }
+          const progressByUser = new Map<string, { pages_today: number; current_page: number; reading_progress: number; has_book: boolean }>();
+          for (const row of progressToday || []) {
+            progressByUser.set(row.user_id, {
+              pages_today: row.pages_today || 0,
+              current_page: row.current_page || 0,
+              reading_progress: row.reading_progress || 0,
+              has_book: row.has_book || false,
+            });
           }
-          const bookIds = Array.from(bookIdToUser.keys());
 
           // Cronograma já terminado: não faz sentido calcular meta/ritmo do
           // dia (não tem mais "hoje" dentro do período) - só mostra o
@@ -168,13 +168,13 @@ export function ClubSchedulesSection({ clubId, isCreator }: ClubSchedulesSection
           if (isFinished) {
             const members: MemberProgress[] = participantIds.map((userId) => {
               const profile = profileById.get(userId);
-              const book = bookByUser.get(userId);
-              const overallProgress = book?.reading_progress || 0;
+              const progress = progressByUser.get(userId);
+              const overallProgress = progress?.reading_progress || 0;
               return {
                 userId,
                 displayName: profile?.display_name || 'Integrante',
                 avatarUrl: profile?.avatar_url || null,
-                hasStarted: !!book,
+                hasStarted: !!progress?.has_book,
                 overallProgress,
                 metToday: false,
                 completed: overallProgress >= 100,
@@ -196,45 +196,23 @@ export function ClubSchedulesSection({ clubId, isCreator }: ClubSchedulesSection
           ));
           const expectedPages = goal.unit === 'pages' ? Math.min(daysElapsed * goal.daily_target, goal.total) : null;
 
-          // reading_history só é visível pra quem é dona da linha (RLS
-          // "Users can view their own reading history") - uma consulta
-          // direta daqui só enxergaria a leitura de hoje da própria
-          // visitante, fazendo o "bateu a meta" das outras integrantes
-          // nunca aparecer pra ninguém além delas mesmas. A RPC
-          // get_club_schedule_progress roda com privilégio elevado e
-          // devolve só o agregado (soma de páginas, sem as anotações
-          // pessoais de cada sessão), depois de confirmar que quem chamou é
-          // integrante aprovada ou criadora do clube do cronograma.
-          const pagesByUser = new Map<string, number>();
-          const activeToday = new Set<string>();
-          if (bookIds.length > 0) {
-            const { data: progressToday } = await supabase.rpc('get_club_schedule_progress', {
-              p_schedule_id: schedule.id,
-            });
-
-            for (const row of progressToday || []) {
-              pagesByUser.set(row.user_id, row.pages_today || 0);
-              if ((row.pages_today || 0) > 0) activeToday.add(row.user_id);
-            }
-          }
-
           const members: MemberProgress[] = participantIds.map((userId) => {
             const profile = profileById.get(userId);
-            const book = bookByUser.get(userId);
+            const progress = progressByUser.get(userId);
             const metToday = goal.unit === 'pages'
-              ? (pagesByUser.get(userId) || 0) >= goal.daily_target
-              : activeToday.has(userId);
-            const overallProgress = book?.reading_progress || 0;
+              ? (progress?.pages_today || 0) >= goal.daily_target
+              : (progress?.pages_today || 0) > 0;
+            const overallProgress = progress?.reading_progress || 0;
 
             return {
               userId,
               displayName: profile?.display_name || 'Integrante',
               avatarUrl: profile?.avatar_url || null,
-              hasStarted: !!book,
+              hasStarted: !!progress?.has_book,
               overallProgress,
               metToday,
               completed: overallProgress >= 100,
-              paceDiff: book && expectedPages !== null ? book.current_page - expectedPages : null,
+              paceDiff: progress?.has_book && expectedPages !== null ? progress.current_page - expectedPages : null,
             };
           });
 

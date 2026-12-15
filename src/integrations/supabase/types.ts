@@ -1488,7 +1488,10 @@ export type Database = {
       get_club_schedule_progress: {
         Args: { p_schedule_id: string }
         Returns: {
+          current_page: number
+          has_book: boolean
           pages_today: number
+          reading_progress: number
           user_id: string
         }[]
       }
