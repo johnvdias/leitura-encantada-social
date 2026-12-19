@@ -45,13 +45,13 @@ const TILES_TOTAL = 7;
 const TILE_HEIGHT = 170;
 const TILE_GAP = 24;
 
-// Fonte serifada mais elegante pro título/número de destaque, substituindo
-// a Georgia (fonte de sistema, genérica) - precisa ser carregada de verdade
-// antes do canvas desenhar com ela, senão o navegador silenciosamente usa a
-// fonte de fallback no primeiro desenho (um <link> no <head> só garante que
-// o @font-face existe, não que o arquivo já foi baixado).
-const DISPLAY_FONT = 'Playfair Display';
-const BODY_FONT = 'Inter';
+// Open Sans em tudo (título, número de destaque e corpo) - precisa ser
+// carregada de verdade antes do canvas desenhar com ela, senão o navegador
+// silenciosamente usa a fonte de fallback no primeiro desenho (um <link> no
+// <head> só garante que o @font-face existe, não que o arquivo já foi
+// baixado).
+const DISPLAY_FONT = 'Open Sans';
+const BODY_FONT = 'Open Sans';
 
 let fontsReadyPromise: Promise<void> | null = null;
 const ensureFontsLoaded = (): Promise<void> => {
@@ -221,12 +221,12 @@ export const generateRetrospectiveImageBlob = async (
   ctx.textAlign = 'center';
 
   let cursorY = 130;
-  ctx.font = `600 44px "${DISPLAY_FONT}", Georgia, serif`;
+  ctx.font = `600 44px "${DISPLAY_FONT}", sans-serif`;
   ctx.fillStyle = textColor;
   ctx.fillText('✨ Retrospectiva ✨', WIDTH / 2, cursorY);
 
   cursorY += 50;
-  ctx.font = `italic 600 32px "${DISPLAY_FONT}", Georgia, serif`;
+  ctx.font = `italic 600 32px "${DISPLAY_FONT}", sans-serif`;
   ctx.fillStyle = mutedTextColor;
   ctx.fillText(data.periodLabel, WIDTH / 2, cursorY);
 
@@ -237,7 +237,7 @@ export const generateRetrospectiveImageBlob = async (
   }
 
   cursorY += 170;
-  ctx.font = `700 170px "${DISPLAY_FONT}", Georgia, serif`;
+  ctx.font = `700 170px "${DISPLAY_FONT}", sans-serif`;
   ctx.fillStyle = textColor;
   ctx.fillText(String(data.stats.completedCount), WIDTH / 2, cursorY);
 
@@ -294,7 +294,7 @@ export const generateRetrospectiveImageBlob = async (
       cardY + 46
     );
 
-    ctx.font = `700 30px "${DISPLAY_FONT}", Georgia, serif`;
+    ctx.font = `700 30px "${DISPLAY_FONT}", sans-serif`;
     ctx.fillStyle = 'hsl(340, 15%, 12%)';
     ctx.fillText(fitText(ctx, favorite.title, textMaxWidth), textX, cardY + 88);
 
@@ -345,7 +345,7 @@ export const generateRetrospectiveImageBlob = async (
     ctx.fillStyle = 'hsl(340, 15%, 15%)';
     ctx.fillText(tile.emoji, centerX, y + 62);
 
-    ctx.font = `600 32px "${DISPLAY_FONT}", Georgia, serif`;
+    ctx.font = `600 32px "${DISPLAY_FONT}", sans-serif`;
     ctx.fillStyle = 'hsl(340, 15%, 12%)';
     ctx.fillText(fitText(ctx, tile.value, tileWidth - 40), centerX, y + 110);
 
