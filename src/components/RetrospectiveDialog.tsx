@@ -34,6 +34,15 @@ const DEFAULT_TEXT_COLOR = "#ffffff";
 
 const dateKey = (d: Date) => d.toISOString().slice(0, 10);
 
+// Quantos meses (1-12) já se passaram entre o início do período e o fim
+// considerado pra média - usado só no modo "ano", pra não dividir as
+// páginas lidas por 12 meses quando o ano ainda está em andamento.
+const monthsElapsed = (startDateStr: string, end: Date) => {
+  const start = new Date(`${startDateStr}T00:00:00`);
+  const months = (end.getFullYear() - start.getFullYear()) * 12 + (end.getMonth() - start.getMonth()) + 1;
+  return Math.max(1, Math.min(12, months));
+};
+
 export function RetrospectiveDialog() {
   const { user, profile } = useAuth();
   const { toast } = useToast();
@@ -77,7 +86,7 @@ export function RetrospectiveDialog() {
 
         const { data: books } = await supabase
           .from('books')
-          .select('genre, author, pages, title, cover_url, rating, reading_status, updated_at, completed_at')
+          .select('genre, author, pages, title, cover_url, rating, loved, reading_status, updated_at, completed_at')
           .eq('user_id', user.id)
           .eq('reading_status', 'completed');
 
@@ -88,48 +97,93 @@ export function RetrospectiveDialog() {
 
         const genreCount = new Map<string, number>();
         const authorCount = new Map<string, number>();
-        let totalPages = 0;
+        // "Mês com mais livros lidos" só faz sentido numa retrospectiva de
+        // ANO - num mês só, seria sempre o próprio mês escolhido.
+        const monthCount = new Map<number, number>();
         completedInPeriod.forEach((b) => {
           if (b.genre) genreCount.set(b.genre, (genreCount.get(b.genre) || 0) + 1);
           if (b.author) authorCount.set(b.author, (authorCount.get(b.author) || 0) + 1);
-          totalPages += b.pages || 0;
+          if (periodMode === 'year') {
+            const effectiveDate = b.completed_at ?? b.updated_at.slice(0, 10);
+            const completedMonth = Number(effectiveDate.slice(5, 7));
+            monthCount.set(completedMonth, (monthCount.get(completedMonth) || 0) + 1);
+          }
         });
 
         const topGenre = [...genreCount.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || null;
         const topAuthor = [...authorCount.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+        const topMonthEntry = [...monthCount.entries()].sort((a, b) => b[1] - a[1])[0];
+        const bestMonthLabel = topMonthEntry ? MONTH_NAMES[topMonthEntry[0] - 1] : null;
 
+        // Livro favorito: prioriza quem foi marcada com ❤️ ("amei esse
+        // livro", mesmo marcador usado na estante) - só cai pra nota mais
+        // alta, e depois pra mais recente, quando nada do período foi
+        // marcado assim.
+        const loved = completedInPeriod.filter((b) => b.loved);
         const rated = completedInPeriod.filter((b) => (b.rating || 0) > 0);
-        const favoriteSource = rated.length > 0
-          ? [...rated].sort((a, b) => (b.rating || 0) - (a.rating || 0))[0]
-          : [...completedInPeriod].sort((a, b) => {
-              const dateA = a.completed_at ?? a.updated_at.slice(0, 10);
-              const dateB = b.completed_at ?? b.updated_at.slice(0, 10);
-              return dateB.localeCompare(dateA);
-            })[0];
+        const byRecency = (a: typeof completedInPeriod[number], b: typeof completedInPeriod[number]) => {
+          const dateA = a.completed_at ?? a.updated_at.slice(0, 10);
+          const dateB = b.completed_at ?? b.updated_at.slice(0, 10);
+          return dateB.localeCompare(dateA);
+        };
+        const favoriteSource = loved.length > 0
+          ? [...loved].sort((a, b) => (b.rating || 0) - (a.rating || 0) || byRecency(a, b))[0]
+          : rated.length > 0
+            ? [...rated].sort((a, b) => (b.rating || 0) - (a.rating || 0))[0]
+            : [...completedInPeriod].sort(byRecency)[0];
 
         const startISO = `${start}T00:00:00.000Z`;
         const endISO = `${end}T00:00:00.000Z`;
         const { data: history } = await supabase
           .from('reading_history')
-          .select('created_at')
+          .select('created_at, pages_read')
           .eq('user_id', user.id)
           .gte('created_at', startISO)
           .lt('created_at', endISO);
+
+        // "Páginas lidas" soma o que foi registrado de verdade no período
+        // (reading_history), não o total de páginas dos livros concluídos -
+        // um livro grosso terminado no período pode ter sido lido em boa
+        // parte antes dele começar, e isso contaria páginas que não foram
+        // lidas nesse recorte.
+        const totalPagesRead = (history || []).reduce((sum, h) => sum + (h.pages_read || 0), 0);
 
         // Dia civil em BRT, não UTC (dateKey local é só pra limites de
         // período) - uma leitura feita de noite em BRT não pode cair no dia
         // seguinte na contagem da sequência.
         const longestStreak = computeLongestStreak((history || []).map((h) => brtDateKey(new Date(h.created_at))));
 
+        // Médias usam o período decorrido até hoje (não o período inteiro)
+        // quando é o ano/mês corrente - senão o retrato de um ano ainda em
+        // andamento ficaria artificialmente baixo, dividido por meses/dias
+        // que ainda nem aconteceram.
+        const periodEndForAverages = endDate < now ? endDate : now;
+        const daysElapsed = Math.max(
+          1,
+          Math.round((periodEndForAverages.getTime() - new Date(`${start}T00:00:00`).getTime()) / (24 * 60 * 60 * 1000))
+        );
+        const avgPagesPerDay = Math.round(totalPagesRead / daysElapsed);
+        const avgPagesPerMonth = periodMode === 'year'
+          ? Math.round(totalPagesRead / monthsElapsed(start, periodEndForAverages))
+          : null;
+
         if (!cancelled) {
           setStats({
             completedCount: completedInPeriod.length,
             topGenre,
             topAuthor,
-            totalPages,
+            totalPagesRead,
             longestStreak,
+            avgPagesPerDay,
+            avgPagesPerMonth,
+            bestMonthLabel,
             favoriteBook: favoriteSource
-              ? { title: favoriteSource.title, coverUrl: favoriteSource.cover_url, rating: favoriteSource.rating }
+              ? {
+                  title: favoriteSource.title,
+                  coverUrl: favoriteSource.cover_url,
+                  rating: favoriteSource.rating,
+                  loved: !!favoriteSource.loved,
+                }
               : null,
           });
         }
@@ -229,7 +283,7 @@ export function RetrospectiveDialog() {
           <div
             className={cn(
               "rounded-lg overflow-hidden flex items-center justify-center bg-[repeating-conic-gradient(#4b5563_0%_25%,#374151_0%_50%)] bg-[length:20px_20px]",
-              "aspect-[1080/1350] max-h-[420px] mx-auto"
+              "aspect-[1080/1760] max-h-[420px] mx-auto"
             )}
           >
             {loadingStats || (rendering && !previewUrl) ? (

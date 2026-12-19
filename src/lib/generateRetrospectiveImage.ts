@@ -7,15 +7,21 @@ export interface RetrospectiveFavoriteBook {
   title: string;
   coverUrl: string | null;
   rating: number | null;
+  loved: boolean;
 }
 
 export interface RetrospectiveStats {
   completedCount: number;
   topGenre: string | null;
   topAuthor: string | null;
-  totalPages: number;
+  totalPagesRead: number;
   longestStreak: number;
   favoriteBook: RetrospectiveFavoriteBook | null;
+  // Só fazem sentido numa retrospectiva de ANO (num mês só, "média por mês"
+  // e "mês com mais livros" não dizem nada) - null quando o período é um mês.
+  avgPagesPerMonth: number | null;
+  bestMonthLabel: string | null;
+  avgPagesPerDay: number;
 }
 
 export interface RetrospectiveImageData {
@@ -31,21 +37,51 @@ export interface RetrospectiveImageData {
 }
 
 const WIDTH = 1080;
-const HEIGHT = 1350;
+// A grade de estatísticas sempre tem os mesmos 7 blocos (ver TILES_TOTAL
+// abaixo) - só o conteúdo de cada um muda ("—" quando não se aplica ao
+// período), nunca a contagem. Isso deixa a altura calculável sem precisar
+// desenhar duas vezes.
+const TILES_TOTAL = 7;
+const TILE_HEIGHT = 170;
+const TILE_GAP = 24;
 
-const drawGradientFallback = (ctx: CanvasRenderingContext2D) => {
-  const bg = ctx.createLinearGradient(0, 0, WIDTH, HEIGHT);
+// Fonte serifada mais elegante pro título/número de destaque, substituindo
+// a Georgia (fonte de sistema, genérica) - precisa ser carregada de verdade
+// antes do canvas desenhar com ela, senão o navegador silenciosamente usa a
+// fonte de fallback no primeiro desenho (um <link> no <head> só garante que
+// o @font-face existe, não que o arquivo já foi baixado).
+const DISPLAY_FONT = 'Playfair Display';
+const BODY_FONT = 'Inter';
+
+let fontsReadyPromise: Promise<void> | null = null;
+const ensureFontsLoaded = (): Promise<void> => {
+  if (!fontsReadyPromise) {
+    fontsReadyPromise = Promise.all([
+      document.fonts.load(`600 44px "${DISPLAY_FONT}"`),
+      document.fonts.load(`700 170px "${DISPLAY_FONT}"`),
+      document.fonts.load(`italic 600 30px "${DISPLAY_FONT}"`),
+      document.fonts.load(`400 32px "${BODY_FONT}"`),
+      document.fonts.load(`500 32px "${BODY_FONT}"`),
+      document.fonts.load(`600 32px "${BODY_FONT}"`),
+      document.fonts.load(`700 30px "${BODY_FONT}"`),
+    ]).then(() => document.fonts.ready).then(() => undefined);
+  }
+  return fontsReadyPromise;
+};
+
+const drawGradientFallback = (ctx: CanvasRenderingContext2D, height: number) => {
+  const bg = ctx.createLinearGradient(0, 0, WIDTH, height);
   bg.addColorStop(0, 'hsl(340, 65%, 75%)');
   bg.addColorStop(0.5, 'hsl(280, 40%, 82%)');
   bg.addColorStop(1, 'hsl(200, 45%, 78%)');
   ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  ctx.fillRect(0, 0, WIDTH, height);
   ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
   ctx.beginPath();
   ctx.arc(WIDTH - 100, 120, 180, 0, Math.PI * 2);
   ctx.fill();
   ctx.beginPath();
-  ctx.arc(80, HEIGHT - 160, 140, 0, Math.PI * 2);
+  ctx.arc(80, height - 160, 140, 0, Math.PI * 2);
   ctx.fill();
 };
 
@@ -66,7 +102,7 @@ const drawEmotionPills = (
   const fontSize = 30;
 
   const measured = emotions.map((e) => {
-    ctx.font = `600 ${fontSize}px Inter, sans-serif`;
+    ctx.font = `600 ${fontSize}px "${BODY_FONT}", sans-serif`;
     const width = pillPaddingX * 2 + 34 + ctx.measureText(e.label).width;
     return { ...e, width };
   });
@@ -99,7 +135,7 @@ const drawEmotionPills = (
       ctx.fill();
       innerX += 26;
 
-      ctx.font = `600 ${fontSize}px Inter, sans-serif`;
+      ctx.font = `600 ${fontSize}px "${BODY_FONT}", sans-serif`;
       ctx.fillStyle = '#111111';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
@@ -119,14 +155,40 @@ const drawEmotionPills = (
 export const generateRetrospectiveImageBlob = async (
   data: RetrospectiveImageData
 ): Promise<Blob | null> => {
+  await ensureFontsLoaded();
+
+  const favorite = data.stats.favoriteBook;
+  const tileRows = Math.ceil(TILES_TOTAL / 2);
+
+  // Mede quanto espaço as pílulas de emoção vão ocupar antes de saber a
+  // altura final do canvas - roda a mesma função de desenho num canvas
+  // descartável (o que é desenhado nele nunca aparece), só pra aproveitar
+  // o valor de retorno (Y final) em vez de duplicar a lógica de quebra de
+  // linha.
+  let pillsHeight = 0;
+  if (data.emotions.length > 0) {
+    const scratchCanvas = document.createElement('canvas');
+    scratchCanvas.width = WIDTH;
+    scratchCanvas.height = 10;
+    const scratchCtx = scratchCanvas.getContext('2d');
+    if (scratchCtx) {
+      pillsHeight = drawEmotionPills(scratchCtx, data.emotions, WIDTH / 2, 0, WIDTH - 160);
+    }
+  }
+
+  let contentHeight = 130 + 50 + (data.displayName ? 42 : 0) + 170 + 50;
+  if (favorite) contentHeight += 50 + 170;
+  contentHeight += 50 + tileRows * TILE_HEIGHT + (tileRows - 1) * TILE_GAP;
+  contentHeight += 60 + pillsHeight + 60;
+
   const canvas = document.createElement('canvas');
   canvas.width = WIDTH;
-  canvas.height = HEIGHT;
+  canvas.height = contentHeight;
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
 
   const { mode, color } = data.background;
-  const coverUrl = data.stats.favoriteBook?.coverUrl ?? null;
+  const coverUrl = favorite?.coverUrl ?? null;
   const coverImg = mode === 'cover' && coverUrl ? await loadCoverImage(coverUrl) : null;
 
   let textColor = 'hsl(340, 15%, 12%)';
@@ -134,19 +196,19 @@ export const generateRetrospectiveImageBlob = async (
 
   if (mode === 'solid' && color) {
     ctx.fillStyle = color;
-    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    ctx.fillRect(0, 0, WIDTH, contentHeight);
     textColor = getContrastTextColor(color);
     mutedTextColor = textColor === '#ffffff' ? 'rgba(255,255,255,0.7)' : 'rgba(17,17,17,0.7)';
   } else if (mode === 'cover') {
     if (coverImg) {
       ctx.save();
       ctx.filter = 'blur(70px) brightness(0.5)';
-      drawImageCover(ctx, coverImg, -40, -40, WIDTH + 80, HEIGHT + 80);
+      drawImageCover(ctx, coverImg, -40, -40, WIDTH + 80, contentHeight + 80);
       ctx.restore();
       textColor = '#ffffff';
       mutedTextColor = 'rgba(255,255,255,0.75)';
     } else {
-      drawGradientFallback(ctx);
+      drawGradientFallback(ctx, contentHeight);
     }
   }
   // mode === 'transparent': canvas fica com alpha 0 onde nada for desenhado.
@@ -159,28 +221,28 @@ export const generateRetrospectiveImageBlob = async (
   ctx.textAlign = 'center';
 
   let cursorY = 130;
-  ctx.font = '600 44px Georgia, serif';
+  ctx.font = `600 44px "${DISPLAY_FONT}", Georgia, serif`;
   ctx.fillStyle = textColor;
   ctx.fillText('✨ Retrospectiva ✨', WIDTH / 2, cursorY);
 
   cursorY += 50;
-  ctx.font = '400 32px Georgia, serif';
+  ctx.font = `italic 600 32px "${DISPLAY_FONT}", Georgia, serif`;
   ctx.fillStyle = mutedTextColor;
   ctx.fillText(data.periodLabel, WIDTH / 2, cursorY);
 
   if (data.displayName) {
     cursorY += 42;
-    ctx.font = '400 26px Inter, sans-serif';
+    ctx.font = `400 26px "${BODY_FONT}", sans-serif`;
     ctx.fillText(`de ${fitText(ctx, data.displayName, WIDTH - 160)}`, WIDTH / 2, cursorY);
   }
 
   cursorY += 170;
-  ctx.font = '700 170px Georgia, serif';
+  ctx.font = `700 170px "${DISPLAY_FONT}", Georgia, serif`;
   ctx.fillStyle = textColor;
   ctx.fillText(String(data.stats.completedCount), WIDTH / 2, cursorY);
 
   cursorY += 50;
-  ctx.font = '500 32px Inter, sans-serif';
+  ctx.font = `500 32px "${BODY_FONT}", sans-serif`;
   ctx.fillStyle = mutedTextColor;
   ctx.fillText(
     `livro${data.stats.completedCount === 1 ? '' : 's'} lido${data.stats.completedCount === 1 ? '' : 's'}`,
@@ -188,8 +250,10 @@ export const generateRetrospectiveImageBlob = async (
     cursorY
   );
 
-  // Card do livro favorito do período, com a capa em miniatura.
-  const favorite = data.stats.favoriteBook;
+  // Card do livro favorito do período, com a capa em miniatura. Prioriza o
+  // livro "amado" (coração ❤️, mesmo marcador usado na estante) - só cai
+  // pra nota/mais recente quando nenhum livro do período foi marcado assim
+  // (ver seleção em RetrospectiveDialog).
   if (favorite) {
     cursorY += 50;
     const cardWidth = WIDTH - 160;
@@ -222,16 +286,20 @@ export const generateRetrospectiveImageBlob = async (
     const textMaxWidth = cardX + cardWidth - textX - 20;
 
     ctx.textAlign = 'left';
-    ctx.font = '600 22px Inter, sans-serif';
+    ctx.font = `600 22px "${BODY_FONT}", sans-serif`;
     ctx.fillStyle = 'hsl(340, 15%, 35%)';
-    ctx.fillText('📖 Livro favorito do período', textX, cardY + 46);
+    ctx.fillText(
+      favorite.loved ? '❤️ Livro favorito do período' : '📖 Livro favorito do período',
+      textX,
+      cardY + 46
+    );
 
-    ctx.font = '700 30px Inter, sans-serif';
+    ctx.font = `700 30px "${DISPLAY_FONT}", Georgia, serif`;
     ctx.fillStyle = 'hsl(340, 15%, 12%)';
     ctx.fillText(fitText(ctx, favorite.title, textMaxWidth), textX, cardY + 88);
 
     if (favorite.rating) {
-      ctx.font = '26px Inter, sans-serif';
+      ctx.font = `26px "${BODY_FONT}", sans-serif`;
       ctx.fillText('⭐'.repeat(Math.round(favorite.rating)), textX, cardY + 128);
     }
 
@@ -239,46 +307,54 @@ export const generateRetrospectiveImageBlob = async (
     cursorY = cardY + cardHeight;
   }
 
-  // Grade de estatísticas 2x2.
+  // Grade de estatísticas - "média por mês" e "mês com mais livros" só
+  // existem numa retrospectiva de ANO (stats vem null do Dialog quando o
+  // período é um mês), e aí aparecem como "—" em vez de sumir da grade,
+  // pra manter o layout sempre com o mesmo número de blocos.
   cursorY += 50;
   const tiles: { emoji: string; value: string; label: string }[] = [
     { emoji: '📖', value: data.stats.topGenre || '—', label: 'Gênero favorito' },
     { emoji: '🏆', value: data.stats.topAuthor || '—', label: 'Autora mais lida' },
-    { emoji: '#️⃣', value: String(data.stats.totalPages), label: 'Páginas viradas' },
+    { emoji: '#️⃣', value: String(data.stats.totalPagesRead), label: 'Páginas lidas' },
     { emoji: '🔥', value: `${data.stats.longestStreak} dia(s)`, label: 'Maior sequência' },
+    {
+      emoji: '📅',
+      value: data.stats.avgPagesPerMonth !== null ? String(data.stats.avgPagesPerMonth) : '—',
+      label: 'Média de páginas/mês',
+    },
+    { emoji: '🏅', value: data.stats.bestMonthLabel || '—', label: 'Mês com mais livros' },
+    { emoji: '☀️', value: String(data.stats.avgPagesPerDay), label: 'Média de páginas/dia' },
   ];
 
   const gridLeft = 80;
-  const gap = 24;
-  const tileWidth = (WIDTH - gridLeft * 2 - gap) / 2;
-  const tileHeight = 170;
+  const tileWidth = (WIDTH - gridLeft * 2 - TILE_GAP) / 2;
 
   tiles.forEach((tile, i) => {
     const col = i % 2;
     const row = Math.floor(i / 2);
-    const x = gridLeft + col * (tileWidth + gap);
-    const y = cursorY + row * (tileHeight + gap);
+    const x = gridLeft + col * (tileWidth + TILE_GAP);
+    const y = cursorY + row * (TILE_HEIGHT + TILE_GAP);
 
     ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
-    roundRect(ctx, x, y, tileWidth, tileHeight, 28);
+    roundRect(ctx, x, y, tileWidth, TILE_HEIGHT, 28);
     ctx.fill();
 
     const centerX = x + tileWidth / 2;
 
-    ctx.font = '44px Inter, sans-serif';
+    ctx.font = `44px "${BODY_FONT}", sans-serif`;
     ctx.fillStyle = 'hsl(340, 15%, 15%)';
     ctx.fillText(tile.emoji, centerX, y + 62);
 
-    ctx.font = '600 32px Inter, sans-serif';
+    ctx.font = `600 32px "${DISPLAY_FONT}", Georgia, serif`;
     ctx.fillStyle = 'hsl(340, 15%, 12%)';
     ctx.fillText(fitText(ctx, tile.value, tileWidth - 40), centerX, y + 110);
 
-    ctx.font = '400 22px Inter, sans-serif';
+    ctx.font = `400 22px "${BODY_FONT}", sans-serif`;
     ctx.fillStyle = 'hsl(340, 15%, 35%)';
     ctx.fillText(tile.label, centerX, y + 144);
   });
 
-  cursorY += tileHeight * 2 + gap + 60;
+  cursorY += tileRows * TILE_HEIGHT + (tileRows - 1) * TILE_GAP + 60;
 
   if (data.emotions.length > 0) {
     drawEmotionPills(ctx, data.emotions, WIDTH / 2, cursorY, WIDTH - 160);
