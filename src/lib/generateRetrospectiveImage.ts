@@ -4,6 +4,7 @@ import {
   fitText,
   loadImage as loadCoverImage,
   drawImageCover,
+  drawIconImage,
   getContrastTextColor,
   hexToRgba,
   drawSparkle,
@@ -13,20 +14,41 @@ import {
   drawCalendarIcon,
   drawSunIcon,
   drawHashIcon,
-  drawBookIconGlossy,
-  drawTrophyIconGlossy,
-  drawFireIconGlossy,
-  drawCalendarIconGlossy,
-  drawMedalIconGlossy,
-  drawSunIconGlossy,
-  drawBooksStackGlossy,
-  drawFavoriteBadge,
+  drawBadgeSquare,
   drawDecorativeBackdrop,
   drawTrendUpIcon,
 } from "./canvasImageUtils";
 
 type IconDrawFn = (ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number, color: string) => void;
-type GlossyIconDrawFn = (ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number) => void;
+
+// Ícones grandes recortados de verdade da imagem de referência que o
+// usuário mandou (não desenhados à mão) - carregados uma vez e reusados em
+// toda geração, igual as fontes.
+const ICON_PATHS = {
+  book: '/retrospective-icons/book.png',
+  trophy: '/retrospective-icons/trophy.png',
+  booksStack: '/retrospective-icons/books_stack.png',
+  flame: '/retrospective-icons/flame.png',
+  calendar: '/retrospective-icons/calendar.png',
+  medal: '/retrospective-icons/medal.png',
+  sun: '/retrospective-icons/sun.png',
+  favoriteBadge: '/retrospective-icons/favorite_badge.png',
+} as const;
+
+type IconKey = keyof typeof ICON_PATHS;
+
+let iconImagesPromise: Promise<Record<IconKey, HTMLImageElement | null>> | null = null;
+const ensureIconImagesLoaded = (): Promise<Record<IconKey, HTMLImageElement | null>> => {
+  if (!iconImagesPromise) {
+    iconImagesPromise = (async () => {
+      const entries = await Promise.all(
+        (Object.keys(ICON_PATHS) as IconKey[]).map(async (key) => [key, await loadCoverImage(ICON_PATHS[key])] as const)
+      );
+      return Object.fromEntries(entries) as Record<IconKey, HTMLImageElement | null>;
+    })();
+  }
+  return iconImagesPromise;
+};
 
 export type RetrospectiveBackgroundMode = 'cover' | 'solid' | 'transparent';
 
@@ -182,7 +204,7 @@ const drawEmotionPills = (
 export const generateRetrospectiveImageBlob = async (
   data: RetrospectiveImageData
 ): Promise<Blob | null> => {
-  await ensureFontsLoaded();
+  const [, icons] = await Promise.all([ensureFontsLoaded(), ensureIconImagesLoaded()]);
 
   const favorite = data.stats.favoriteBook;
   const tileRows = Math.ceil(TILES_TOTAL / 2);
@@ -282,10 +304,12 @@ export const generateRetrospectiveImageBlob = async (
   cursorY += 170;
   // Livro decorativo grande e translúcido atrás do número - um eco visual
   // do livro aberto da referência, sem brigar com a legibilidade do número.
-  ctx.save();
-  ctx.globalAlpha = 0.16;
-  drawBookIconGlossy(ctx, WIDTH / 2, cursorY - 70, 340, textColor === '#ffffff' ? '#ffffff' : '#7c3aed');
-  ctx.restore();
+  if (icons.book) {
+    ctx.save();
+    ctx.globalAlpha = 0.16;
+    drawIconImage(ctx, icons.book, WIDTH / 2, cursorY - 70, 340);
+    ctx.restore();
+  }
 
   ctx.font = `700 170px "${DISPLAY_FONT}", sans-serif`;
   ctx.fillStyle = textColor;
@@ -337,7 +361,10 @@ export const generateRetrospectiveImageBlob = async (
     // isso (nota mais alta/mais recente), só o ícone de livro ao lado do
     // texto já identifica o card.
     if (favorite.loved) {
-      drawFavoriteBadge(ctx, thumbX, thumbY, 48);
+      drawBadgeSquare(ctx, thumbX, thumbY, 48);
+      if (icons.favoriteBadge) {
+        drawIconImage(ctx, icons.favoriteBadge, thumbX, thumbY, 40);
+      }
     }
 
     const textX = thumbX + thumbW + 28;
@@ -382,25 +409,25 @@ export const generateRetrospectiveImageBlob = async (
   // desenho em dois tamanhos.
   cursorY += 50;
   const tiles: {
-    glossyIcon: GlossyIconDrawFn;
+    glossyIcon: HTMLImageElement | null;
     smallIcon: IconDrawFn;
     smallIconColor: string;
     value: string;
     label: string;
   }[] = [
-    { glossyIcon: drawBookIconGlossy, smallIcon: drawBookIcon, smallIconColor: '#7c3aed', value: data.stats.topGenre || '—', label: 'Gênero favorito' },
-    { glossyIcon: drawTrophyIconGlossy, smallIcon: drawTrophyIcon, smallIconColor: '#d97706', value: data.stats.topAuthor || '—', label: 'Autora mais lida' },
-    { glossyIcon: drawBooksStackGlossy, smallIcon: drawHashIcon, smallIconColor: '#0ea5e9', value: String(data.stats.totalPagesRead), label: 'Páginas lidas' },
-    { glossyIcon: drawFireIconGlossy, smallIcon: drawTrendUpIcon, smallIconColor: '#0ea5e9', value: `${data.stats.longestStreak} dia(s)`, label: 'Maior sequência' },
+    { glossyIcon: icons.book, smallIcon: drawBookIcon, smallIconColor: '#7c3aed', value: data.stats.topGenre || '—', label: 'Gênero favorito' },
+    { glossyIcon: icons.trophy, smallIcon: drawTrophyIcon, smallIconColor: '#d97706', value: data.stats.topAuthor || '—', label: 'Autora mais lida' },
+    { glossyIcon: icons.booksStack, smallIcon: drawHashIcon, smallIconColor: '#0ea5e9', value: String(data.stats.totalPagesRead), label: 'Páginas lidas' },
+    { glossyIcon: icons.flame, smallIcon: drawTrendUpIcon, smallIconColor: '#0ea5e9', value: `${data.stats.longestStreak} dia(s)`, label: 'Maior sequência' },
     {
-      glossyIcon: drawCalendarIconGlossy,
+      glossyIcon: icons.calendar,
       smallIcon: drawCalendarIcon,
       smallIconColor: '#10b981',
       value: data.stats.avgPagesPerMonth !== null ? String(data.stats.avgPagesPerMonth) : '—',
       label: 'Média de páginas/mês',
     },
-    { glossyIcon: drawMedalIconGlossy, smallIcon: drawStar, smallIconColor: '#eab308', value: data.stats.bestMonthLabel || '—', label: 'Mês com mais livros' },
-    { glossyIcon: drawSunIconGlossy, smallIcon: drawSunIcon, smallIconColor: '#eab308', value: String(data.stats.avgPagesPerDay), label: 'Média de páginas/dia' },
+    { glossyIcon: icons.medal, smallIcon: drawStar, smallIconColor: '#eab308', value: data.stats.bestMonthLabel || '—', label: 'Mês com mais livros' },
+    { glossyIcon: icons.sun, smallIcon: drawSunIcon, smallIconColor: '#eab308', value: String(data.stats.avgPagesPerDay), label: 'Média de páginas/dia' },
   ];
 
   const gridLeft = 80;
@@ -418,7 +445,9 @@ export const generateRetrospectiveImageBlob = async (
 
     const iconCenterX = x + 78;
     const tileCenterY = y + TILE_HEIGHT / 2;
-    tile.glossyIcon(ctx, iconCenterX, tileCenterY, 96);
+    if (tile.glossyIcon) {
+      drawIconImage(ctx, tile.glossyIcon, iconCenterX, tileCenterY, 96);
+    }
 
     ctx.strokeStyle = 'rgba(80, 40, 120, 0.12)';
     ctx.lineWidth = 2;
