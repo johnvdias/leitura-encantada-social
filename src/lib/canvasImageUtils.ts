@@ -830,28 +830,132 @@ export const drawFavoriteBadge = (ctx: CanvasRenderingContext2D, cx: number, cy:
   ctx.restore();
 };
 
-// Fundo decorado (manchas suaves desfocadas) - usado no lugar de um
-// preenchimento sólido chapado no modo "cor sólida".
+// Redemoinho simples (espiral em stroke) - um dos "rabiscos" decorativos
+// que a referência visual espalha pelos cantos do fundo.
+const drawSwirlDoodle = (ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number, color: string) => {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = size * 0.1;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  const turns = 2.1;
+  const steps = 48;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const angle = t * Math.PI * 2 * turns;
+    const r = (size / 2) * t;
+    const x = cx + r * Math.cos(angle);
+    const y = cy + r * Math.sin(angle);
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  ctx.restore();
+};
+
+// Uma faixa/fita ondulada que atravessa a largura toda na diagonal -
+// desenhada como uma área fechada (ida numa curva, volta na curva
+// deslocada por "thickness") preenchida com leve blur, pra imitar as
+// grandes faixas de cor que a referência visual usa como fundo.
+const drawWaveRibbon = (
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  y0: number,
+  amp: number,
+  thickness: number,
+  color: string,
+  alpha: number,
+  blur: number
+) => {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.filter = `blur(${blur}px)`;
+  ctx.beginPath();
+  ctx.moveTo(-width * 0.25, y0);
+  ctx.bezierCurveTo(width * 0.15, y0 - amp, width * 0.4, y0 + amp, width * 0.72, y0 - amp * 0.55);
+  ctx.bezierCurveTo(width * 0.92, y0 - amp * 1.05, width * 1.08, y0 + amp * 0.5, width * 1.3, y0);
+  ctx.lineTo(width * 1.3, y0 + thickness);
+  ctx.bezierCurveTo(width * 1.08, y0 + amp * 0.5 + thickness, width * 0.92, y0 - amp * 1.05 + thickness, width * 0.72, y0 - amp * 0.55 + thickness);
+  ctx.bezierCurveTo(width * 0.4, y0 + amp + thickness, width * 0.15, y0 - amp + thickness, -width * 0.25, y0 + thickness);
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.restore();
+};
+
+// Fundo decorado - faixas onduladas em tons de roxo cruzando a diagonal,
+// sparkles espalhados e três "doodles" de canto (livro, redemoinho,
+// coração neon), pra reproduzir a composição ilustrada da referência em
+// vez de um gradiente/manchas genéricas.
 export const drawDecorativeBackdrop = (ctx: CanvasRenderingContext2D, width: number, height: number, baseColor: string) => {
-  ctx.fillStyle = baseColor;
+  const bgGrad = ctx.createLinearGradient(0, 0, width * 0.3, height);
+  bgGrad.addColorStop(0, shadeColor(baseColor, -0.05));
+  bgGrad.addColorStop(1, shadeColor(baseColor, -0.4));
+  ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, width, height);
 
+  drawWaveRibbon(ctx, width, height * 0.1, height * 0.045, height * 0.14, shadeColor(baseColor, 0.24), 0.32, 14);
+  drawWaveRibbon(ctx, width, height * 0.3, height * 0.055, height * 0.19, shadeColor(baseColor, -0.25), 0.55, 16);
+  drawWaveRibbon(ctx, width, height * 0.52, height * 0.06, height * 0.2, shadeColor(baseColor, 0.3), 0.3, 18);
+  drawWaveRibbon(ctx, width, height * 0.72, height * 0.05, height * 0.17, shadeColor(baseColor, -0.3), 0.45, 14);
+  drawWaveRibbon(ctx, width, height * 0.9, height * 0.045, height * 0.16, shadeColor(baseColor, 0.18), 0.3, 14);
+
+  // Manchas de pincel soltas - pequenas elipses inclinadas e desfocadas.
+  const strokes: [number, number, number, number, number, string][] = [
+    [0.22, 0.2, 0.09, 0.025, 0.6, shadeColor(baseColor, 0.4)],
+    [0.78, 0.42, 0.1, 0.028, -0.5, shadeColor(baseColor, 0.5)],
+    [0.3, 0.68, 0.08, 0.022, 0.3, shadeColor(baseColor, 0.35)],
+    [0.68, 0.85, 0.09, 0.024, -0.4, shadeColor(baseColor, 0.45)],
+  ];
   ctx.save();
-  ctx.filter = 'blur(90px)';
-  ctx.globalAlpha = 0.55;
-  ctx.fillStyle = shadeColor(baseColor, -0.18);
-  ctx.beginPath();
-  ctx.ellipse(width * 0.12, height * 0.06, width * 0.55, width * 0.32, -0.3, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.filter = 'blur(6px)';
+  strokes.forEach(([fx, fy, rx, ryRatio, rot, color]) => {
+    ctx.globalAlpha = 0.3;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.ellipse(width * fx, height * fy, width * rx, height * ryRatio, rot, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.restore();
 
-  ctx.fillStyle = shadeColor(baseColor, 0.16);
-  ctx.beginPath();
-  ctx.ellipse(width * 0.95, height * 0.22, width * 0.5, width * 0.38, 0.4, 0, Math.PI * 2);
-  ctx.fill();
+  // Sparkles espalhados em posições/tamanhos fixos (determinístico, sem
+  // depender de Math.random pra a imagem sair igual em qualquer execução).
+  const sparkles: [number, number, number, number][] = [
+    [0.1, 0.03, 0.022, 0.8],
+    [0.32, 0.09, 0.015, 0.6],
+    [0.58, 0.04, 0.018, 0.55],
+    [0.85, 0.1, 0.026, 0.75],
+    [0.92, 0.3, 0.016, 0.5],
+    [0.2, 0.45, 0.014, 0.45],
+    [0.5, 0.38, 0.02, 0.6],
+    [0.08, 0.62, 0.016, 0.5],
+    [0.88, 0.58, 0.022, 0.65],
+    [0.4, 0.78, 0.014, 0.45],
+    [0.65, 0.9, 0.018, 0.55],
+    [0.15, 0.85, 0.02, 0.6],
+  ];
+  sparkles.forEach(([fx, fy, sizeRatio, op]) => {
+    ctx.save();
+    ctx.globalAlpha = op;
+    drawSparkle(ctx, width * fx, height * fy, width * sizeRatio, '#ffffff');
+    ctx.restore();
+  });
 
-  ctx.fillStyle = shadeColor(baseColor, -0.1);
-  ctx.beginPath();
-  ctx.ellipse(width * 0.1, height * 0.95, width * 0.55, width * 0.4, 0.2, 0, Math.PI * 2);
-  ctx.fill();
+  // Doodle: redemoinho no canto superior esquerdo.
+  drawSwirlDoodle(ctx, width * 0.13, height * 0.065, width * 0.09, 'rgba(255,255,255,0.4)');
+
+  // Doodle: livrinho glossy no canto inferior esquerdo.
+  ctx.save();
+  ctx.globalAlpha = 0.95;
+  drawBookIconGlossy(ctx, width * 0.15, height * 0.94, width * 0.2, '#c4b5fd');
+  ctx.restore();
+
+  // Doodle: coraçãozinho com brilho neon no canto inferior direito.
+  ctx.save();
+  ctx.shadowColor = '#ff5c9d';
+  ctx.shadowBlur = width * 0.05;
+  drawHeart(ctx, width * 0.88, height * 0.95, width * 0.14, '#ff8fb8');
+  ctx.shadowBlur = width * 0.09;
+  drawHeart(ctx, width * 0.88, height * 0.95, width * 0.14, 'rgba(255, 140, 190, 0.5)');
   ctx.restore();
 };
