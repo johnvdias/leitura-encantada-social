@@ -1,5 +1,24 @@
 import { ReadingEmotion } from "./readingEmotions";
-import { roundRect, fitText, loadImage as loadCoverImage, drawImageCover, getContrastTextColor, hexToRgba } from "./canvasImageUtils";
+import {
+  roundRect,
+  fitText,
+  loadImage as loadCoverImage,
+  drawImageCover,
+  getContrastTextColor,
+  hexToRgba,
+  drawSparkle,
+  drawHeart,
+  drawStar,
+  drawBookIcon,
+  drawTrophyIcon,
+  drawFireIcon,
+  drawCalendarIcon,
+  drawMedalIcon,
+  drawSunIcon,
+  drawHashIcon,
+} from "./canvasImageUtils";
+
+type IconDrawFn = (ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number, color: string) => void;
 
 export type RetrospectiveBackgroundMode = 'cover' | 'solid' | 'transparent';
 
@@ -223,7 +242,13 @@ export const generateRetrospectiveImageBlob = async (
   let cursorY = 130;
   ctx.font = `600 44px "${DISPLAY_FONT}", sans-serif`;
   ctx.fillStyle = textColor;
-  ctx.fillText('✨ Retrospectiva ✨', WIDTH / 2, cursorY);
+  const titleText = 'Retrospectiva';
+  const titleWidth = ctx.measureText(titleText).width;
+  ctx.fillText(titleText, WIDTH / 2, cursorY);
+  const sparkleSize = 30;
+  const sparkleGap = 24;
+  drawSparkle(ctx, WIDTH / 2 - titleWidth / 2 - sparkleGap - sparkleSize / 2, cursorY - 14, sparkleSize, textColor);
+  drawSparkle(ctx, WIDTH / 2 + titleWidth / 2 + sparkleGap + sparkleSize / 2, cursorY - 14, sparkleSize, textColor);
 
   cursorY += 50;
   ctx.font = `italic 600 32px "${DISPLAY_FONT}", sans-serif`;
@@ -286,21 +311,28 @@ export const generateRetrospectiveImageBlob = async (
     const textMaxWidth = cardX + cardWidth - textX - 20;
 
     ctx.textAlign = 'left';
+    const labelIconSize = 22;
+    const labelIconColor = favorite.loved ? '#e11d48' : 'hsl(340, 15%, 35%)';
+    if (favorite.loved) {
+      drawHeart(ctx, textX + labelIconSize / 2, cardY + 46 - 7, labelIconSize, labelIconColor);
+    } else {
+      drawBookIcon(ctx, textX + labelIconSize / 2, cardY + 46 - 7, labelIconSize, labelIconColor);
+    }
     ctx.font = `600 22px "${BODY_FONT}", sans-serif`;
     ctx.fillStyle = 'hsl(340, 15%, 35%)';
-    ctx.fillText(
-      favorite.loved ? '❤️ Livro favorito do período' : '📖 Livro favorito do período',
-      textX,
-      cardY + 46
-    );
+    ctx.fillText('Livro favorito do período', textX + labelIconSize + 10, cardY + 46);
 
     ctx.font = `700 30px "${DISPLAY_FONT}", sans-serif`;
     ctx.fillStyle = 'hsl(340, 15%, 12%)';
     ctx.fillText(fitText(ctx, favorite.title, textMaxWidth), textX, cardY + 88);
 
     if (favorite.rating) {
-      ctx.font = `26px "${BODY_FONT}", sans-serif`;
-      ctx.fillText('⭐'.repeat(Math.round(favorite.rating)), textX, cardY + 128);
+      const starSize = 24;
+      const starGap = 4;
+      const starCount = Math.round(favorite.rating);
+      for (let i = 0; i < starCount; i++) {
+        drawStar(ctx, textX + starSize / 2 + i * (starSize + starGap), cardY + 128 - 8, starSize, '#f5b800');
+      }
     }
 
     ctx.textAlign = 'center';
@@ -312,18 +344,19 @@ export const generateRetrospectiveImageBlob = async (
   // período é um mês), e aí aparecem como "—" em vez de sumir da grade,
   // pra manter o layout sempre com o mesmo número de blocos.
   cursorY += 50;
-  const tiles: { emoji: string; value: string; label: string }[] = [
-    { emoji: '📖', value: data.stats.topGenre || '—', label: 'Gênero favorito' },
-    { emoji: '🏆', value: data.stats.topAuthor || '—', label: 'Autora mais lida' },
-    { emoji: '#️⃣', value: String(data.stats.totalPagesRead), label: 'Páginas lidas' },
-    { emoji: '🔥', value: `${data.stats.longestStreak} dia(s)`, label: 'Maior sequência' },
+  const tiles: { icon: IconDrawFn; iconColor: string; value: string; label: string }[] = [
+    { icon: drawBookIcon, iconColor: '#7c3aed', value: data.stats.topGenre || '—', label: 'Gênero favorito' },
+    { icon: drawTrophyIcon, iconColor: '#d97706', value: data.stats.topAuthor || '—', label: 'Autora mais lida' },
+    { icon: drawHashIcon, iconColor: '#0ea5e9', value: String(data.stats.totalPagesRead), label: 'Páginas lidas' },
+    { icon: drawFireIcon, iconColor: '#f97316', value: `${data.stats.longestStreak} dia(s)`, label: 'Maior sequência' },
     {
-      emoji: '📅',
+      icon: drawCalendarIcon,
+      iconColor: '#10b981',
       value: data.stats.avgPagesPerMonth !== null ? String(data.stats.avgPagesPerMonth) : '—',
       label: 'Média de páginas/mês',
     },
-    { emoji: '🏅', value: data.stats.bestMonthLabel || '—', label: 'Mês com mais livros' },
-    { emoji: '☀️', value: String(data.stats.avgPagesPerDay), label: 'Média de páginas/dia' },
+    { icon: drawMedalIcon, iconColor: '#ec4899', value: data.stats.bestMonthLabel || '—', label: 'Mês com mais livros' },
+    { icon: drawSunIcon, iconColor: '#eab308', value: String(data.stats.avgPagesPerDay), label: 'Média de páginas/dia' },
   ];
 
   const gridLeft = 80;
@@ -341,9 +374,7 @@ export const generateRetrospectiveImageBlob = async (
 
     const centerX = x + tileWidth / 2;
 
-    ctx.font = `44px "${BODY_FONT}", sans-serif`;
-    ctx.fillStyle = 'hsl(340, 15%, 15%)';
-    ctx.fillText(tile.emoji, centerX, y + 62);
+    tile.icon(ctx, centerX, y + 54, 44, tile.iconColor);
 
     ctx.font = `600 32px "${DISPLAY_FONT}", sans-serif`;
     ctx.fillStyle = 'hsl(340, 15%, 12%)';
