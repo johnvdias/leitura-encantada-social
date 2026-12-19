@@ -7,18 +7,26 @@ import {
   getContrastTextColor,
   hexToRgba,
   drawSparkle,
-  drawHeart,
   drawStar,
   drawBookIcon,
   drawTrophyIcon,
-  drawFireIcon,
   drawCalendarIcon,
-  drawMedalIcon,
   drawSunIcon,
   drawHashIcon,
+  drawBookIconGlossy,
+  drawTrophyIconGlossy,
+  drawFireIconGlossy,
+  drawCalendarIconGlossy,
+  drawMedalIconGlossy,
+  drawSunIconGlossy,
+  drawBooksStackGlossy,
+  drawFavoriteBadge,
+  drawDecorativeBackdrop,
+  drawTrendUpIcon,
 } from "./canvasImageUtils";
 
 type IconDrawFn = (ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number, color: string) => void;
+type GlossyIconDrawFn = (ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number) => void;
 
 export type RetrospectiveBackgroundMode = 'cover' | 'solid' | 'transparent';
 
@@ -195,7 +203,7 @@ export const generateRetrospectiveImageBlob = async (
     }
   }
 
-  let contentHeight = 130 + 50 + (data.displayName ? 42 : 0) + 170 + 50;
+  let contentHeight = 130 + 50 + 30 + (data.displayName ? 42 : 0) + 170 + 50;
   if (favorite) contentHeight += 50 + 170;
   contentHeight += 50 + tileRows * TILE_HEIGHT + (tileRows - 1) * TILE_GAP;
   contentHeight += 60 + pillsHeight + 60;
@@ -214,8 +222,7 @@ export const generateRetrospectiveImageBlob = async (
   let mutedTextColor = 'hsl(340, 15%, 32%)';
 
   if (mode === 'solid' && color) {
-    ctx.fillStyle = color;
-    ctx.fillRect(0, 0, WIDTH, contentHeight);
+    drawDecorativeBackdrop(ctx, WIDTH, contentHeight, color);
     textColor = getContrastTextColor(color);
     mutedTextColor = textColor === '#ffffff' ? 'rgba(255,255,255,0.7)' : 'rgba(17,17,17,0.7)';
   } else if (mode === 'cover') {
@@ -255,6 +262,17 @@ export const generateRetrospectiveImageBlob = async (
   ctx.fillStyle = mutedTextColor;
   ctx.fillText(data.periodLabel, WIDTH / 2, cursorY);
 
+  cursorY += 30;
+  ctx.strokeStyle = mutedTextColor;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(WIDTH / 2 - 90, cursorY);
+  ctx.lineTo(WIDTH / 2 - 14, cursorY);
+  ctx.moveTo(WIDTH / 2 + 14, cursorY);
+  ctx.lineTo(WIDTH / 2 + 90, cursorY);
+  ctx.stroke();
+  drawSparkle(ctx, WIDTH / 2, cursorY, 16, textColor);
+
   if (data.displayName) {
     cursorY += 42;
     ctx.font = `400 26px "${BODY_FONT}", sans-serif`;
@@ -262,6 +280,13 @@ export const generateRetrospectiveImageBlob = async (
   }
 
   cursorY += 170;
+  // Livro decorativo grande e translúcido atrás do número - um eco visual
+  // do livro aberto da referência, sem brigar com a legibilidade do número.
+  ctx.save();
+  ctx.globalAlpha = 0.16;
+  drawBookIconGlossy(ctx, WIDTH / 2, cursorY - 70, 340, textColor === '#ffffff' ? '#ffffff' : '#7c3aed');
+  ctx.restore();
+
   ctx.font = `700 170px "${DISPLAY_FONT}", sans-serif`;
   ctx.fillStyle = textColor;
   ctx.fillText(String(data.stats.completedCount), WIDTH / 2, cursorY);
@@ -307,20 +332,29 @@ export const generateRetrospectiveImageBlob = async (
     }
     ctx.restore();
 
+    // Quando o livro foi marcado com ❤️, um selo com coroinha "gruda" no
+    // canto da capa - o mesmo tipo de adesivo da referência visual. Sem
+    // isso (nota mais alta/mais recente), só o ícone de livro ao lado do
+    // texto já identifica o card.
+    if (favorite.loved) {
+      drawFavoriteBadge(ctx, thumbX, thumbY, 48);
+    }
+
     const textX = thumbX + thumbW + 28;
     const textMaxWidth = cardX + cardWidth - textX - 20;
 
     ctx.textAlign = 'left';
-    const labelIconSize = 22;
-    const labelIconColor = favorite.loved ? '#e11d48' : 'hsl(340, 15%, 35%)';
-    if (favorite.loved) {
-      drawHeart(ctx, textX + labelIconSize / 2, cardY + 46 - 7, labelIconSize, labelIconColor);
+    if (!favorite.loved) {
+      const labelIconSize = 22;
+      drawBookIcon(ctx, textX + labelIconSize / 2, cardY + 46 - 7, labelIconSize, 'hsl(340, 15%, 35%)');
+      ctx.font = `600 22px "${BODY_FONT}", sans-serif`;
+      ctx.fillStyle = 'hsl(340, 15%, 35%)';
+      ctx.fillText('Livro favorito do período', textX + labelIconSize + 10, cardY + 46);
     } else {
-      drawBookIcon(ctx, textX + labelIconSize / 2, cardY + 46 - 7, labelIconSize, labelIconColor);
+      ctx.font = `600 22px "${BODY_FONT}", sans-serif`;
+      ctx.fillStyle = 'hsl(340, 15%, 35%)';
+      ctx.fillText('Livro favorito do período', textX, cardY + 46);
     }
-    ctx.font = `600 22px "${BODY_FONT}", sans-serif`;
-    ctx.fillStyle = 'hsl(340, 15%, 35%)';
-    ctx.fillText('Livro favorito do período', textX + labelIconSize + 10, cardY + 46);
 
     ctx.font = `700 30px "${DISPLAY_FONT}", sans-serif`;
     ctx.fillStyle = 'hsl(340, 15%, 12%)';
@@ -342,21 +376,31 @@ export const generateRetrospectiveImageBlob = async (
   // Grade de estatísticas - "média por mês" e "mês com mais livros" só
   // existem numa retrospectiva de ANO (stats vem null do Dialog quando o
   // período é um mês), e aí aparecem como "—" em vez de sumir da grade,
-  // pra manter o layout sempre com o mesmo número de blocos.
+  // pra manter o layout sempre com o mesmo número de blocos. Cada bloco
+  // tem o ícone grande "glossy" (o visual principal) e um ícone pequeno
+  // liso ao lado do valor, pra reforçar a categoria sem repetir o mesmo
+  // desenho em dois tamanhos.
   cursorY += 50;
-  const tiles: { icon: IconDrawFn; iconColor: string; value: string; label: string }[] = [
-    { icon: drawBookIcon, iconColor: '#7c3aed', value: data.stats.topGenre || '—', label: 'Gênero favorito' },
-    { icon: drawTrophyIcon, iconColor: '#d97706', value: data.stats.topAuthor || '—', label: 'Autora mais lida' },
-    { icon: drawHashIcon, iconColor: '#0ea5e9', value: String(data.stats.totalPagesRead), label: 'Páginas lidas' },
-    { icon: drawFireIcon, iconColor: '#f97316', value: `${data.stats.longestStreak} dia(s)`, label: 'Maior sequência' },
+  const tiles: {
+    glossyIcon: GlossyIconDrawFn;
+    smallIcon: IconDrawFn;
+    smallIconColor: string;
+    value: string;
+    label: string;
+  }[] = [
+    { glossyIcon: drawBookIconGlossy, smallIcon: drawBookIcon, smallIconColor: '#7c3aed', value: data.stats.topGenre || '—', label: 'Gênero favorito' },
+    { glossyIcon: drawTrophyIconGlossy, smallIcon: drawTrophyIcon, smallIconColor: '#d97706', value: data.stats.topAuthor || '—', label: 'Autora mais lida' },
+    { glossyIcon: drawBooksStackGlossy, smallIcon: drawHashIcon, smallIconColor: '#0ea5e9', value: String(data.stats.totalPagesRead), label: 'Páginas lidas' },
+    { glossyIcon: drawFireIconGlossy, smallIcon: drawTrendUpIcon, smallIconColor: '#0ea5e9', value: `${data.stats.longestStreak} dia(s)`, label: 'Maior sequência' },
     {
-      icon: drawCalendarIcon,
-      iconColor: '#10b981',
+      glossyIcon: drawCalendarIconGlossy,
+      smallIcon: drawCalendarIcon,
+      smallIconColor: '#10b981',
       value: data.stats.avgPagesPerMonth !== null ? String(data.stats.avgPagesPerMonth) : '—',
       label: 'Média de páginas/mês',
     },
-    { icon: drawMedalIcon, iconColor: '#ec4899', value: data.stats.bestMonthLabel || '—', label: 'Mês com mais livros' },
-    { icon: drawSunIcon, iconColor: '#eab308', value: String(data.stats.avgPagesPerDay), label: 'Média de páginas/dia' },
+    { glossyIcon: drawMedalIconGlossy, smallIcon: drawStar, smallIconColor: '#eab308', value: data.stats.bestMonthLabel || '—', label: 'Mês com mais livros' },
+    { glossyIcon: drawSunIconGlossy, smallIcon: drawSunIcon, smallIconColor: '#eab308', value: String(data.stats.avgPagesPerDay), label: 'Média de páginas/dia' },
   ];
 
   const gridLeft = 80;
@@ -372,17 +416,31 @@ export const generateRetrospectiveImageBlob = async (
     roundRect(ctx, x, y, tileWidth, TILE_HEIGHT, 28);
     ctx.fill();
 
-    const centerX = x + tileWidth / 2;
+    const iconCenterX = x + 78;
+    const tileCenterY = y + TILE_HEIGHT / 2;
+    tile.glossyIcon(ctx, iconCenterX, tileCenterY, 96);
 
-    tile.icon(ctx, centerX, y + 54, 44, tile.iconColor);
+    ctx.strokeStyle = 'rgba(80, 40, 120, 0.12)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x + 148, y + 26);
+    ctx.lineTo(x + 148, y + TILE_HEIGHT - 26);
+    ctx.stroke();
 
-    ctx.font = `600 32px "${DISPLAY_FONT}", sans-serif`;
+    const textX = x + 172;
+    const smallIconSize = 24;
+
+    ctx.textAlign = 'left';
+    tile.smallIcon(ctx, textX + smallIconSize / 2, tileCenterY - 24, smallIconSize, tile.smallIconColor);
+
+    ctx.font = `600 28px "${DISPLAY_FONT}", sans-serif`;
     ctx.fillStyle = 'hsl(340, 15%, 12%)';
-    ctx.fillText(fitText(ctx, tile.value, tileWidth - 40), centerX, y + 110);
+    ctx.fillText(fitText(ctx, tile.value, tileWidth - (textX - x) - 24 - smallIconSize - 10), textX + smallIconSize + 10, tileCenterY - 15);
 
-    ctx.font = `400 22px "${BODY_FONT}", sans-serif`;
+    ctx.font = `400 20px "${BODY_FONT}", sans-serif`;
     ctx.fillStyle = 'hsl(340, 15%, 35%)';
-    ctx.fillText(tile.label, centerX, y + 144);
+    ctx.fillText(fitText(ctx, tile.label, tileWidth - (textX - x) - 24), textX, tileCenterY + 28);
+    ctx.textAlign = 'center';
   });
 
   cursorY += tileRows * TILE_HEIGHT + (tileRows - 1) * TILE_GAP + 60;
