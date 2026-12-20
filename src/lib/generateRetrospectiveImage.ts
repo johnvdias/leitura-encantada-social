@@ -14,6 +14,7 @@ import {
   drawCalendarIcon,
   drawSunIcon,
   drawHashIcon,
+  drawFireIcon,
   drawBadgeSquare,
   drawDecorativeBackdrop,
   drawTrendUpIcon,
@@ -21,17 +22,12 @@ import {
 
 type IconDrawFn = (ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number, color: string) => void;
 
-// Ícones grandes recortados de verdade da imagem de referência que o
-// usuário mandou (não desenhados à mão) - carregados uma vez e reusados em
-// toda geração, igual as fontes.
+// Só o livro decorativo (atrás do número) e o selo de coração+coroa (livro
+// favorito ❤️) continuam sendo recortes reais da referência - os ícones da
+// grade de estatísticas voltaram a ser desenhados à mão (ver drawGlossyIcon
+// abaixo), carregados uma vez e reusados em toda geração, igual as fontes.
 const ICON_PATHS = {
   book: '/retrospective-icons/book.png',
-  trophy: '/retrospective-icons/trophy.png',
-  booksStack: '/retrospective-icons/books_stack.png',
-  flame: '/retrospective-icons/flame.png',
-  calendar: '/retrospective-icons/calendar.png',
-  medal: '/retrospective-icons/medal.png',
-  sun: '/retrospective-icons/sun.png',
   favoriteBadge: '/retrospective-icons/favorite_badge.png',
 } as const;
 
@@ -132,6 +128,57 @@ const drawGradientFallback = (ctx: CanvasRenderingContext2D, height: number) => 
   ctx.beginPath();
   ctx.arc(80, height - 160, 140, 0, Math.PI * 2);
   ctx.fill();
+};
+
+// Moldura ilustrada para os ícones da grade de estatísticas: halo colorido,
+// cartão arredondado com gradiente, sombra e pequeno reflexo superior. O
+// desenho original do ícone é preservado e recebe uma cor clara para manter
+// contraste sobre o fundo colorido.
+const drawGlossyIcon = (
+  ctx: CanvasRenderingContext2D,
+  drawIcon: IconDrawFn,
+  cx: number,
+  cy: number,
+  size: number,
+  color: string
+) => {
+  const cardSize = size * 1.72;
+  const x = cx - cardSize / 2;
+  const y = cy - cardSize / 2;
+  const radius = cardSize * 0.32;
+
+  ctx.save();
+  ctx.shadowColor = hexToRgba(color, 0.3);
+  ctx.shadowBlur = 18;
+  ctx.shadowOffsetY = 7;
+  const gradient = ctx.createLinearGradient(x, y, x + cardSize, y + cardSize);
+  gradient.addColorStop(0, '#ffffff');
+  gradient.addColorStop(1, color);
+  ctx.fillStyle = gradient;
+  roundRect(ctx, x, y, cardSize, cardSize, radius);
+  ctx.fill();
+  ctx.restore();
+
+  // Brilho suave no topo do cartão.
+  ctx.save();
+  ctx.globalAlpha = 0.42;
+  ctx.fillStyle = '#ffffff';
+  roundRect(ctx, x + 5, y + 5, cardSize - 10, cardSize * 0.48, radius * 0.8);
+  ctx.fill();
+  ctx.restore();
+
+  // Halo discreto atrás do pictograma.
+  ctx.save();
+  const halo = ctx.createRadialGradient(cx, cy, size * 0.08, cx, cy, size * 0.72);
+  halo.addColorStop(0, 'rgba(255,255,255,0.96)');
+  halo.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(cx, cy, size * 0.72, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  drawIcon(ctx, cx, cy, size, '#ffffff');
 };
 
 // Pílulas de "reação" (emoções escolhidas pra descrever o período), sem a
@@ -409,25 +456,27 @@ export const generateRetrospectiveImageBlob = async (
   // desenho em dois tamanhos.
   cursorY += 50;
   const tiles: {
-    glossyIcon: HTMLImageElement | null;
+    icon: IconDrawFn;
+    cardColor: string;
     smallIcon: IconDrawFn;
     smallIconColor: string;
     value: string;
     label: string;
   }[] = [
-    { glossyIcon: icons.book, smallIcon: drawBookIcon, smallIconColor: '#7c3aed', value: data.stats.topGenre || '—', label: 'Gênero favorito' },
-    { glossyIcon: icons.trophy, smallIcon: drawTrophyIcon, smallIconColor: '#d97706', value: data.stats.topAuthor || '—', label: 'Autora mais lida' },
-    { glossyIcon: icons.booksStack, smallIcon: drawHashIcon, smallIconColor: '#0ea5e9', value: String(data.stats.totalPagesRead), label: 'Páginas lidas' },
-    { glossyIcon: icons.flame, smallIcon: drawTrendUpIcon, smallIconColor: '#0ea5e9', value: `${data.stats.longestStreak} dia(s)`, label: 'Maior sequência' },
+    { icon: drawBookIcon, cardColor: '#7c3aed', smallIcon: drawBookIcon, smallIconColor: '#7c3aed', value: data.stats.topGenre || '—', label: 'Gênero favorito' },
+    { icon: drawTrophyIcon, cardColor: '#d97706', smallIcon: drawTrophyIcon, smallIconColor: '#d97706', value: data.stats.topAuthor || '—', label: 'Autora mais lida' },
+    { icon: drawHashIcon, cardColor: '#0ea5e9', smallIcon: drawHashIcon, smallIconColor: '#0ea5e9', value: String(data.stats.totalPagesRead), label: 'Páginas lidas' },
+    { icon: drawFireIcon, cardColor: '#ef4444', smallIcon: drawTrendUpIcon, smallIconColor: '#0ea5e9', value: `${data.stats.longestStreak} dia(s)`, label: 'Maior sequência' },
     {
-      glossyIcon: icons.calendar,
+      icon: drawCalendarIcon,
+      cardColor: '#10b981',
       smallIcon: drawCalendarIcon,
       smallIconColor: '#10b981',
       value: data.stats.avgPagesPerMonth !== null ? String(data.stats.avgPagesPerMonth) : '—',
       label: 'Média de páginas/mês',
     },
-    { glossyIcon: icons.medal, smallIcon: drawStar, smallIconColor: '#eab308', value: data.stats.bestMonthLabel || '—', label: 'Mês com mais livros' },
-    { glossyIcon: icons.sun, smallIcon: drawSunIcon, smallIconColor: '#eab308', value: String(data.stats.avgPagesPerDay), label: 'Média de páginas/dia' },
+    { icon: drawStar, cardColor: '#eab308', smallIcon: drawStar, smallIconColor: '#eab308', value: data.stats.bestMonthLabel || '—', label: 'Mês com mais livros' },
+    { icon: drawSunIcon, cardColor: '#eab308', smallIcon: drawSunIcon, smallIconColor: '#eab308', value: String(data.stats.avgPagesPerDay), label: 'Média de páginas/dia' },
   ];
 
   const gridLeft = 80;
@@ -445,9 +494,7 @@ export const generateRetrospectiveImageBlob = async (
 
     const iconCenterX = x + 78;
     const tileCenterY = y + TILE_HEIGHT / 2;
-    if (tile.glossyIcon) {
-      drawIconImage(ctx, tile.glossyIcon, iconCenterX, tileCenterY, 96);
-    }
+    drawGlossyIcon(ctx, tile.icon, iconCenterX, tileCenterY, 50, tile.cardColor);
 
     ctx.strokeStyle = 'rgba(80, 40, 120, 0.12)';
     ctx.lineWidth = 2;
