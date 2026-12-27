@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, Trophy, User, Star, BookMarked, Hash } from "lucide-react";
+import { Loader2, Trophy, User, Star, BookMarked, Hash, Heart } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
 type PeriodMode = 'all' | 'year' | 'month';
@@ -39,6 +39,7 @@ interface TopBook {
   author: string | null;
   cover_url: string | null;
   lovers_count: number;
+  loved_count: number;
   avg_rating: number;
 }
 
@@ -298,9 +299,17 @@ export function ClubRankings({ clubId }: { clubId: string }) {
                       <p className="text-sm font-medium truncate">{b.title}</p>
                       <p className="text-xs text-muted-foreground truncate">{b.author || 'Autor desconhecido'}</p>
                     </div>
-                    <span className="text-xs text-muted-foreground shrink-0 flex items-center gap-1">
-                      <Star className="h-3 w-3 fill-yellow-400 text-yellow-400" />
-                      {b.avg_rating} · {b.lovers_count}
+                    <span className="text-xs text-muted-foreground shrink-0 flex items-center gap-2">
+                      <span className="flex items-center gap-1">
+                        <Star className="h-3 w-3 fill-yellow-400 text-yellow-400" />
+                        {b.avg_rating} · {b.lovers_count}
+                      </span>
+                      {b.loved_count > 0 && (
+                        <span className="flex items-center gap-1">
+                          <Heart className="h-3 w-3 fill-red-500 text-red-500" />
+                          {b.loved_count}
+                        </span>
+                      )}
                     </span>
                   </div>
                 </RankRow>
