@@ -8,14 +8,21 @@ export type BookQuote = Tables<'book_quotes'> & {
   books: { title: string; author: string; cover_url: string | null } | null;
 };
 
-export const useBookQuotes = (bookId?: string) => {
+// `enabled` deixa a busca sob demanda (ex: só quando o diálogo de citações
+// de um livro é aberto) - sem isso, cada BookCard renderizado na estante
+// monta seu próprio QuotesDialog e dispara uma requisição de citações na
+// hora, mesmo sem o usuário nunca abrir o diálogo. Numa estante grande
+// (100+ livros) isso significa uma enxurrada de requisições simultâneas no
+// carregamento da página, sobrecarregando a API e derrubando até a busca
+// da lista de livros em si.
+export const useBookQuotes = (bookId?: string, enabled = true) => {
   const [quotes, setQuotes] = useState<BookQuote[]>([]);
   const [loading, setLoading] = useState(false);
   const { user } = useAuth();
   const { toast } = useToast();
 
   const fetchQuotes = useCallback(async () => {
-    if (!user) return;
+    if (!user || !enabled) return;
 
     setLoading(true);
     try {
@@ -35,7 +42,7 @@ export const useBookQuotes = (bookId?: string) => {
     } finally {
       setLoading(false);
     }
-  }, [user, bookId]);
+  }, [user, bookId, enabled]);
 
   useEffect(() => {
     fetchQuotes();

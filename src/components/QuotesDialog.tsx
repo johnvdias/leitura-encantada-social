@@ -23,9 +23,9 @@ interface QuotesDialogProps {
 }
 
 export function QuotesDialog({ bookId, bookTitle, bookAuthor }: QuotesDialogProps) {
-  const { quotes, loading, addQuote, removeQuote } = useBookQuotes(bookId);
-  const { toast } = useToast();
   const [open, setOpen] = useState(false);
+  const { quotes, loading, addQuote, removeQuote } = useBookQuotes(bookId, open);
+  const { toast } = useToast();
   const [content, setContent] = useState("");
   const [pageNumber, setPageNumber] = useState("");
   const [saving, setSaving] = useState(false);
