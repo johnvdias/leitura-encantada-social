@@ -25,7 +25,6 @@ interface CreatePollDialogProps {
 }
 
 const MIN_OPTIONS = 2;
-const MAX_OPTIONS = 4;
 
 export function CreatePollDialog({ onCreate }: CreatePollDialogProps) {
   const [open, setOpen] = useState(false);
@@ -38,7 +37,6 @@ export function CreatePollDialog({ onCreate }: CreatePollDialogProps) {
   };
 
   const addCandidate = () => {
-    if (candidates.length >= MAX_OPTIONS) return;
     setCandidates((prev) => [...prev, { title: "", author: "" }]);
   };
 
@@ -75,8 +73,8 @@ export function CreatePollDialog({ onCreate }: CreatePollDialogProps) {
           <DialogTitle>{mode === "draw" ? "Sorteio do próximo livro" : "Votação do próximo livro"}</DialogTitle>
           <DialogDescription>
             {mode === "draw"
-              ? "Proponha de 2 a 4 opções pra sortear entre elas."
-              : "Proponha de 2 a 4 opções pra membras votarem na favorita."}
+              ? "Proponha 2 ou mais opções pra sortear entre elas."
+              : "Proponha 2 ou mais opções pra membras votarem na favorita."}
           </DialogDescription>
         </DialogHeader>
 
@@ -130,12 +128,10 @@ export function CreatePollDialog({ onCreate }: CreatePollDialogProps) {
             </div>
           ))}
 
-          {candidates.length < MAX_OPTIONS && (
-            <Button variant="outline" size="sm" onClick={addCandidate} className="w-full">
-              <Plus className="h-4 w-4 mr-2" />
-              Adicionar opção
-            </Button>
-          )}
+          <Button variant="outline" size="sm" onClick={addCandidate} className="w-full">
+            <Plus className="h-4 w-4 mr-2" />
+            Adicionar opção
+          </Button>
 
           <Button onClick={handleSubmit} disabled={!isValid || saving} className="w-full">
             {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
