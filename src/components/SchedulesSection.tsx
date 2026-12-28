@@ -6,7 +6,9 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter }
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
-import { Check, X, CalendarClock, Users, Book, Flame, Snowflake, Target } from 'lucide-react';
+import { Check, X, CalendarClock, Users, Book, Target } from 'lucide-react';
+import { MagicBookmarkIcon } from '@/components/icons/MagicBookmarkIcon';
+import { FairyDustIcon } from '@/components/icons/FairyDustIcon';
 import { CreateScheduleDialog } from './CreateScheduleDialog';
 import { formatDistanceToNow } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -138,13 +140,13 @@ export function SchedulesSection() {
                           </Badge>
                           {schedule.current_streak > 0 && (
                             <Badge variant="secondary" className="gap-1">
-                              <Flame className="h-3 w-3 text-orange-500" />
+                              <MagicBookmarkIcon className="h-3 w-3" />
                               {schedule.current_streak} {schedule.current_streak === 1 ? 'dia' : 'dias'}
                             </Badge>
                           )}
                           {schedule.freezes_available > 0 && (
                             <Badge variant="outline" className="gap-1">
-                              <Snowflake className="h-3 w-3 text-blue-400" />
+                              <FairyDustIcon className="h-3 w-3" />
                               {schedule.freezes_available}
                             </Badge>
                           )}

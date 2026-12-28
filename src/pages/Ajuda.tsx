@@ -141,32 +141,32 @@ const SECTIONS: HelpSection[] = [
     ],
   },
   {
-    title: "🔥 Ofensivas de Leitura",
+    title: "✨ Jornada de Leitura",
     items: [
       {
-        question: "O que é a Ofensiva em Dupla?",
+        question: "O que é a Jornada em Dupla?",
         answer:
-          'É uma sequência de dias compartilhada com uma amiga, no estilo da ofensiva do Duolingo: todo dia em que as DUAS batem a própria meta diária de leitura, o fogo 🔥 avança mais um dia. Pra começar, vá no perfil de uma amiga (vocês já precisam ser amigas) e clique em "Ofensiva em Dupla".',
+          'É uma sequência de dias compartilhada com uma amiga: todo dia em que as DUAS batem a própria meta diária de leitura, a Jornada ✨ avança mais um dia. Pra começar, vá no perfil de uma amiga (vocês já precisam ser amigas) e clique em "Jornada em Dupla".',
       },
       {
-        question: "O que são os gelinhos ❄️?",
+        question: "O que é o Pó de Fada?",
         answer:
-          'Cada ofensiva em dupla começa com 1 gelinho, que perdoa automaticamente um dia em que só uma das duas leu, sem quebrar a sequência. Vocês ganham mais um gelinho a cada 7 dias de sequência mantida, até o máximo de 3. Se faltar gelinho pra cobrir o dia, a sequência zera.',
+          'Cada Jornada em dupla começa com 1 Pó de Fada, que perdoa automaticamente um dia em que só uma das duas leu, sem interromper a Jornada. Vocês ganham mais um Pó de Fada a cada 7 dias de Jornada mantida, até o máximo de 3. Se faltar Pó de Fada pra cobrir o dia, a Jornada chega ao fim.',
       },
       {
-        question: "Como sei se minha amiga já leu hoje na nossa ofensiva?",
+        question: "Como sei se minha amiga já leu hoje na nossa Jornada?",
         answer:
-          'No card da ofensiva, na aba Estante, aparece um ✅ ou ⏳ do lado do nome de cada uma, mostrando quem já bateu a meta de hoje.',
+          'No card da Jornada, na aba Estante, aparece um ✅ ou ⏳ do lado do nome de cada uma, mostrando quem já bateu a meta de hoje.',
       },
       {
-        question: "Os Cronogramas de leitura também têm fogo e gelinho?",
+        question: "Os Cronogramas de leitura também têm Jornada e Pó de Fada?",
         answer:
-          'Sim! Tanto o cronograma entre amigas quanto o cronograma de um clube ganham fogo 🔥 quando TODAS as participantes batem a meta diária do cronograma (ex: 20 páginas/dia) - não basta só ler alguma coisa. Gelinhos ❄️ cobrem quem não bateu (um gelinho por pessoa que faltou). Cronogramas em capítulos ou criados no formato antigo (sem meta diária calculada) continuam exigindo só ter lido algo no dia. Os badges de fogo e gelinho aparecem direto no card do cronograma.',
+          'Sim! Tanto o cronograma entre amigas quanto o cronograma de um clube avançam a Jornada quando TODAS as participantes batem a meta diária do cronograma (ex: 20 páginas/dia) - não basta só ler alguma coisa. O Pó de Fada cobre quem não bateu (um por pessoa que faltou). Cronogramas em capítulos ou criados no formato antigo (sem meta diária calculada) continuam exigindo só ter lido algo no dia. Os badges da Jornada e do Pó de Fada aparecem direto no card do cronograma.',
       },
       {
-        question: "Como desativo as notificações das ofensivas?",
+        question: "Como desativo as notificações da Jornada?",
         answer:
-          'Em Editar Perfil, na seção de preferências de notificação, desative "Ofensivas de leitura (dupla e cronogramas)". As ofensivas continuam valendo, só para de chegar notificação sobre elas.',
+          'Em Editar Perfil, na seção de preferências de notificação, desative "Jornada de leitura (dupla e cronogramas)". A Jornada continua valendo, só para de chegar notificação sobre ela.',
       },
     ],
   },
@@ -221,7 +221,7 @@ const SECTIONS: HelpSection[] = [
       {
         question: "Dá pra escolher quais notificações eu recebo?",
         answer:
-          'Sim, em Editar Perfil tem uma lista de categorias (curtidas, comentários, cutucões, conquistas, mensagens, lembretes de meta, ofensivas, e mais) com um interruptor pra cada uma.',
+          'Sim, em Editar Perfil tem uma lista de categorias (curtidas, comentários, cutucões, conquistas, mensagens, lembretes de meta, Jornada, e mais) com um interruptor pra cada uma.',
       },
     ],
   },

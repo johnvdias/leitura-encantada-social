@@ -95,7 +95,7 @@ export const useStreakPartnerships = () => {
     try {
       const { error } = await supabase.rpc('request_streak_partnership', { p_friend_id: friendId });
       if (error) throw error;
-      toast({ title: "Convite enviado! 🔥", description: "Se ela aceitar, a ofensiva em dupla começa." });
+      toast({ title: "Convite enviado! ✨", description: "Se ela aceitar, a Jornada em dupla começa." });
       await fetchPartnerships();
       return true;
     } catch (error) {
@@ -113,7 +113,7 @@ export const useStreakPartnerships = () => {
       });
       if (error) throw error;
       if (accept) {
-        toast({ title: "Ofensiva em dupla iniciada! 🔥", description: "Leiam todo dia pra manter o fogo aceso." });
+        toast({ title: "Jornada em dupla iniciada! ✨", description: "Leiam todo dia pra manter a Jornada viva." });
       }
       await fetchPartnerships();
     } catch (error) {
@@ -128,7 +128,7 @@ export const useStreakPartnerships = () => {
       if (error) throw error;
       await fetchPartnerships();
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Não foi possível encerrar a ofensiva.";
+      const message = error instanceof Error ? error.message : "Não foi possível encerrar a Jornada.";
       toast({ title: "Erro", description: message, variant: "destructive" });
     }
   };

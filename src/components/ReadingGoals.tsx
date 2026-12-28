@@ -10,7 +10,9 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useStreak } from "@/hooks/useStreak";
 import { useToast } from "@/hooks/use-toast";
 import { brtTodayBounds } from "@/lib/brtDate";
-import { Target, TrendingUp, Clock, Flame, Book, Loader2, Snowflake } from "lucide-react";
+import { Target, TrendingUp, Clock, Book, Loader2 } from "lucide-react";
+import { MagicBookmarkIcon } from "@/components/icons/MagicBookmarkIcon";
+import { FairyDustIcon } from "@/components/icons/FairyDustIcon";
 
 interface ReadingGoalsProps {
   className?: string;
@@ -247,10 +249,10 @@ export function ReadingGoals({ className }: ReadingGoalsProps) {
                 </div>
               </div>
               <div className="text-center p-3 bg-secondary/50 rounded-lg">
-                <div className="text-2xl font-bold text-orange-500">{streak}</div>
+                <div className="text-2xl font-bold text-amber-600">{streak}</div>
                 <div className="text-xs text-muted-foreground flex items-center justify-center gap-1">
-                  <Flame className="w-3 h-3" />
-                  Dias seguidos
+                  <MagicBookmarkIcon className="w-3 h-3" />
+                  Dias de Jornada
                 </div>
               </div>
             </div>
@@ -258,8 +260,8 @@ export function ReadingGoals({ className }: ReadingGoalsProps) {
             {freezes > 0 && (
               <div className="flex items-center justify-center">
                 <Badge variant="outline" className="gap-1">
-                  <Snowflake className="h-3 w-3 text-blue-400" />
-                  {freezes} {freezes === 1 ? 'gelinho disponível' : 'gelinhos disponíveis'}
+                  <FairyDustIcon className="h-3 w-3" />
+                  {freezes} {freezes === 1 ? 'Pó de Fada disponível' : 'Pós de Fada disponíveis'}
                 </Badge>
               </div>
             )}

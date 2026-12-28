@@ -418,7 +418,7 @@ export const generateRetrospectiveImageBlob = async (
     { glossyIcon: icons.book, smallIcon: drawBookIcon, smallIconColor: '#7c3aed', value: data.stats.topGenre || '—', label: 'Gênero favorito' },
     { glossyIcon: icons.trophy, smallIcon: drawTrophyIcon, smallIconColor: '#d97706', value: data.stats.topAuthor || '—', label: 'Autora mais lida' },
     { glossyIcon: icons.booksStack, smallIcon: drawHashIcon, smallIconColor: '#0ea5e9', value: String(data.stats.totalPagesRead), label: 'Páginas lidas' },
-    { glossyIcon: icons.flame, smallIcon: drawTrendUpIcon, smallIconColor: '#0ea5e9', value: `${data.stats.longestStreak} dia(s)`, label: 'Maior sequência' },
+    { glossyIcon: icons.flame, smallIcon: drawTrendUpIcon, smallIconColor: '#0ea5e9', value: `${data.stats.longestStreak} dia(s)`, label: 'Maior Jornada' },
     {
       glossyIcon: icons.calendar,
       smallIcon: drawCalendarIcon,

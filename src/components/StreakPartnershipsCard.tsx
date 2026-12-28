@@ -15,11 +15,13 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Flame, Snowflake, Check, X, Loader2 } from "lucide-react";
+import { Check, X, Loader2 } from "lucide-react";
+import { MagicBookmarkIcon } from "@/components/icons/MagicBookmarkIcon";
+import { FairyDustIcon } from "@/components/icons/FairyDustIcon";
 import { useAuth } from "@/contexts/AuthContext";
 import { useStreakPartnerships, StreakPartnershipProgress } from "@/hooks/useStreakPartnerships";
 
-// Mostra todas as ofensivas em dupla da usuária: convites pendentes (pra
+// Mostra todas as Jornadas em dupla da usuária: convites pendentes (pra
 // aceitar/recusar ou aguardando resposta) e as ativas, com status de hoje
 // de cada uma das duas.
 export function StreakPartnershipsCard() {
@@ -60,8 +62,8 @@ export function StreakPartnershipsCard() {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <Flame className="h-5 w-5 text-orange-500" />
-          Ofensiva em Dupla
+          <MagicBookmarkIcon className="h-5 w-5" />
+          Jornada em Dupla
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -78,7 +80,7 @@ export function StreakPartnershipsCard() {
                 <Link to={`/perfil/${invite.partnerId}`} className="font-medium hover:underline">
                   {invite.partner?.display_name || 'Uma amiga'}
                 </Link>{' '}
-                te convidou pra uma ofensiva em dupla! 🔥
+                te convidou pra uma Jornada em dupla! ✨
               </p>
             </div>
             <Button size="icon" variant="outline" disabled={respondingId === invite.id} onClick={() => handleRespond(invite.id, true)}>
@@ -123,12 +125,12 @@ export function StreakPartnershipsCard() {
                 </Link>
                 <div className="flex items-center gap-2 mt-1 flex-wrap">
                   <Badge variant="secondary" className="gap-1">
-                    <Flame className="h-3 w-3 text-orange-500" />
+                    <MagicBookmarkIcon className="h-3 w-3" />
                     {partnership.currentStreak} {partnership.currentStreak === 1 ? 'dia' : 'dias'}
                   </Badge>
                   {partnership.freezesAvailable > 0 && (
                     <Badge variant="outline" className="gap-1">
-                      <Snowflake className="h-3 w-3 text-blue-400" />
+                      <FairyDustIcon className="h-3 w-3" />
                       {partnership.freezesAvailable}
                     </Badge>
                   )}
@@ -145,9 +147,9 @@ export function StreakPartnershipsCard() {
                 </AlertDialogTrigger>
                 <AlertDialogContent>
                   <AlertDialogHeader>
-                    <AlertDialogTitle>Encerrar ofensiva em dupla?</AlertDialogTitle>
+                    <AlertDialogTitle>Encerrar Jornada em dupla?</AlertDialogTitle>
                     <AlertDialogDescription>
-                      Vocês perdem a sequência de {partnership.currentStreak} dias com {partnership.partner?.display_name || 'essa amiga'}.
+                      Vocês perdem a Jornada de {partnership.currentStreak} dias com {partnership.partner?.display_name || 'essa amiga'}.
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>

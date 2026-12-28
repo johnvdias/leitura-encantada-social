@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
-import { BookOpen, Target, Trophy, Calendar, UserPlus, UserCheck, UserX, AlertCircle, MessageCircle, BookmarkPlus, Loader2, Flame } from "lucide-react";
+import { BookOpen, Target, Trophy, Calendar, UserPlus, UserCheck, UserX, AlertCircle, MessageCircle, BookmarkPlus, Loader2 } from "lucide-react";
+import { MagicBookmarkIcon } from "@/components/icons/MagicBookmarkIcon";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
@@ -191,25 +192,25 @@ const UserProfile = () => {
     if (!partnership) {
       return (
         <Button variant="outline" onClick={() => requestPartnership(userId!)}>
-          <Flame className="h-4 w-4 mr-2 text-orange-500" />Ofensiva em Dupla
+          <MagicBookmarkIcon className="h-4 w-4 mr-2" />Jornada em Dupla
         </Button>
       );
     }
     if (partnership.status === 'active') {
       return (
         <Badge variant="secondary" className="gap-1 h-9 px-3">
-          <Flame className="h-4 w-4 text-orange-500" />Ofensiva ativa: {partnership.currentStreak} dias
+          <MagicBookmarkIcon className="h-4 w-4" />Jornada ativa: {partnership.currentStreak} dias
         </Badge>
       );
     }
     if (partnership.isIncomingInvite) {
       return (
         <Button onClick={() => respondToPartnership(partnership.id, true)}>
-          <Flame className="h-4 w-4 mr-2" />Aceitar Ofensiva em Dupla
+          <MagicBookmarkIcon className="h-4 w-4 mr-2" />Aceitar Jornada em Dupla
         </Button>
       );
     }
-    return <Button variant="outline" disabled>Convite de ofensiva enviado</Button>;
+    return <Button variant="outline" disabled>Convite de Jornada enviado</Button>;
   };
 
   if (loading) {
