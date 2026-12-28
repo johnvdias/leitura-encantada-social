@@ -29,7 +29,7 @@ interface BookResult {
   publisher: string | null;
   published_date: string | null;
   language: string | null;
-  source: 'catalog' | 'google_books' | 'open_library';
+  source: 'catalog' | 'ai_search';
   catalog_id: string | null;
   google_books_id: string | null;
   open_library_id: string | null;
@@ -41,13 +41,13 @@ interface AddBookDialogProps {
 
 const SOURCE_LABEL: Record<BookResult['source'], string> = {
   catalog: 'Catálogo Leitura Encantada',
-  google_books: 'Google Books',
-  open_library: 'Open Library',
+  ai_search: 'Pesquisa com IA',
 };
 
 export function AddBookDialog({ onBookAdded }: AddBookDialogProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [author, setAuthor] = useState("");
   const [searchResults, setSearchResults] = useState<BookResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
@@ -68,10 +68,18 @@ export function AddBookDialog({ onBookAdded }: AddBookDialogProps) {
     const searchQuery = overrideQuery ?? query;
     if (!searchQuery.trim()) return;
 
+    // ISBN e link da Amazon identificam o livro sozinhos - só texto livre
+    // (título) precisa da autora junto, pra IA conseguir achar o livro certo.
+    const isDirectLookup = overrideQuery !== undefined || isValidIsbn(searchQuery.trim()) ||
+      /^https?:\/\/(www\.)?(amazon\.[a-z.]+|a\.co)\//i.test(searchQuery.trim());
+    if (!isDirectLookup && !author.trim()) return;
+
+    const combinedQuery = isDirectLookup ? searchQuery : `${searchQuery.trim()} ${author.trim()}`;
+
     setIsSearching(true);
     try {
       const response = await supabase.functions.invoke('search-books', {
-        body: { query: searchQuery }
+        body: { query: combinedQuery }
       });
 
       if (response.error) {
@@ -145,6 +153,7 @@ export function AddBookDialog({ onBookAdded }: AddBookDialogProps) {
 
       setOpen(false);
       setQuery("");
+      setAuthor("");
       setSearchResults([]);
       setHasSearched(false);
       onBookAdded();
@@ -169,6 +178,7 @@ export function AddBookDialog({ onBookAdded }: AddBookDialogProps) {
   const handleManualBookAdded = () => {
     setOpen(false);
     setQuery("");
+    setAuthor("");
     setSearchResults([]);
     setHasSearched(false);
     onBookAdded();
@@ -192,45 +202,65 @@ export function AddBookDialog({ onBookAdded }: AddBookDialogProps) {
         </DialogHeader>
 
         <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row gap-2">
-            <Input
-              placeholder="Digite título, autora ou ISBN..."
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setHasSearched(false);
-              }}
-              onKeyDown={(e) => e.key === 'Enter' && searchBooks()}
-              className="w-full"
-            />
-            <Button
-              onClick={() => searchBooks()}
-              disabled={isSearching || !query.trim()}
-              className="w-full sm:w-auto shrink-0 gap-2"
-            >
-              {isSearching ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Search className="h-4 w-4" />
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-col sm:flex-row gap-2">
+              <Input
+                placeholder="Título do livro, ISBN ou link da Amazon..."
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setHasSearched(false);
+                }}
+                onKeyDown={(e) => e.key === 'Enter' && searchBooks()}
+                className="w-full"
+              />
+              {!looksLikeIsbn && !looksLikeAmazonLink && (
+                <Input
+                  placeholder="Nome da autora/autor *"
+                  value={author}
+                  onChange={(e) => {
+                    setAuthor(e.target.value);
+                    setHasSearched(false);
+                  }}
+                  onKeyDown={(e) => e.key === 'Enter' && searchBooks()}
+                  className="w-full"
+                />
               )}
-              <span className="sm:hidden">Buscar</span>
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setScannerOpen(true)}
-              className="w-full sm:w-auto shrink-0 gap-2"
-              title="Escanear código de barras"
-            >
-              <Camera className="h-4 w-4" />
-              <span className="sm:hidden">Escanear</span>
-            </Button>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <Button
+                onClick={() => searchBooks()}
+                disabled={isSearching || !query.trim() || (!looksLikeIsbn && !looksLikeAmazonLink && !author.trim())}
+                className="w-full sm:w-auto shrink-0 gap-2"
+              >
+                {isSearching ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Search className="h-4 w-4" />
+                )}
+                Buscar
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setScannerOpen(true)}
+                className="w-full sm:w-auto shrink-0 gap-2"
+                title="Escanear código de barras"
+              >
+                <Camera className="h-4 w-4" />
+                <span className="sm:hidden">Escanear</span>
+              </Button>
+            </div>
           </div>
 
-          {(looksLikeIsbn || looksLikeAmazonLink) && (
+          {(looksLikeIsbn || looksLikeAmazonLink) ? (
             <p className="text-xs text-muted-foreground flex items-center gap-1">
               <ScanLine className="h-3 w-3" />
               {looksLikeAmazonLink ? "Buscando pelo link da Amazon" : "Buscando pelo ISBN"}
+            </p>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              A pesquisa com IA precisa do título e da autora pra achar o livro certo.
             </p>
           )}
 

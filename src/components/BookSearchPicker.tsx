@@ -5,6 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Search, Loader2, BookOpen, User, Hash, Plus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { isValidIsbn } from "@/lib/isbn";
 
 export interface PickedBook {
   title: string;
@@ -17,13 +18,12 @@ export interface PickedBook {
 
 interface BookSearchResult extends PickedBook {
   id: string;
-  source: "catalog" | "google_books" | "open_library";
+  source: "catalog" | "ai_search";
 }
 
 const SOURCE_LABEL: Record<BookSearchResult["source"], string> = {
   catalog: "Catálogo Leitura Encantada",
-  google_books: "Google Books",
-  open_library: "Open Library",
+  ai_search: "Pesquisa com IA",
 };
 
 interface BookSearchPickerProps {
@@ -38,6 +38,7 @@ interface BookSearchPickerProps {
 // Quando nada é encontrado, cai pro cadastro manual (só título + autora).
 export function BookSearchPicker({ onPick, picking, placeholder }: BookSearchPickerProps) {
   const [query, setQuery] = useState("");
+  const [author, setAuthor] = useState("");
   const [results, setResults] = useState<BookSearchResult[]>([]);
   const [searching, setSearching] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
@@ -46,11 +47,16 @@ export function BookSearchPicker({ onPick, picking, placeholder }: BookSearchPic
   const [manualAuthor, setManualAuthor] = useState("");
   const { toast } = useToast();
 
+  const isDirectLookup = isValidIsbn(query.trim()) ||
+    /^https?:\/\/(www\.)?(amazon\.[a-z.]+|a\.co)\//i.test(query.trim());
+
   const search = async () => {
     if (!query.trim()) return;
+    if (!isDirectLookup && !author.trim()) return;
     setSearching(true);
     try {
-      const response = await supabase.functions.invoke("search-books", { body: { query } });
+      const combinedQuery = isDirectLookup ? query.trim() : `${query.trim()} ${author.trim()}`;
+      const response = await supabase.functions.invoke("search-books", { body: { query: combinedQuery } });
       if (response.error) throw response.error;
       setResults(response.data.books || []);
       setHasSearched(true);
@@ -71,6 +77,7 @@ export function BookSearchPicker({ onPick, picking, placeholder }: BookSearchPic
       description: book.description,
     });
     setQuery("");
+    setAuthor("");
     setResults([]);
     setHasSearched(false);
   };
@@ -92,24 +99,51 @@ export function BookSearchPicker({ onPick, picking, placeholder }: BookSearchPic
 
   return (
     <div className="space-y-3">
-      <div className="flex gap-2">
-        <Input
-          placeholder={placeholder || "Buscar livro por título, autora ou ISBN..."}
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setHasSearched(false);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              search();
-            }
-          }}
-        />
-        <Button type="button" onClick={search} disabled={searching || !query.trim()} size="icon" variant="outline">
-          {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-        </Button>
+      <div className="flex flex-col gap-2">
+        <div className="flex gap-2">
+          <Input
+            placeholder={placeholder || "Título do livro, ISBN ou link da Amazon..."}
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setHasSearched(false);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                search();
+              }
+            }}
+          />
+          {!isDirectLookup && (
+            <Input
+              placeholder="Autora/autor *"
+              value={author}
+              onChange={(e) => {
+                setAuthor(e.target.value);
+                setHasSearched(false);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  search();
+                }
+              }}
+            />
+          )}
+          <Button
+            type="button"
+            onClick={search}
+            disabled={searching || !query.trim() || (!isDirectLookup && !author.trim())}
+            size="icon"
+            variant="outline"
+          >
+            {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+          </Button>
+        </div>
+        {!isDirectLookup && (
+          <p className="text-xs text-muted-foreground">A pesquisa com IA precisa do título e da autora.</p>
+        )}
       </div>
 
       {results.length > 0 && (
