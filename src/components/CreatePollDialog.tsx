@@ -1,7 +1,5 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Dialog,
   DialogContent,
@@ -10,13 +8,12 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Dices, Vote, Plus, X, Loader2 } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Dices, Vote, X, Loader2, BookOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { BookSearchPicker, PickedBook } from "@/components/BookSearchPicker";
 
-interface Candidate {
-  title: string;
-  author: string;
-}
+type Candidate = PickedBook;
 
 type PollMode = "draw" | "vote";
 
@@ -29,32 +26,27 @@ const MIN_OPTIONS = 2;
 export function CreatePollDialog({ onCreate }: CreatePollDialogProps) {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<PollMode>("draw");
-  const [candidates, setCandidates] = useState<Candidate[]>([{ title: "", author: "" }, { title: "", author: "" }]);
+  const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [saving, setSaving] = useState(false);
 
-  const updateCandidate = (index: number, field: keyof Candidate, value: string) => {
-    setCandidates((prev) => prev.map((c, i) => (i === index ? { ...c, [field]: value } : c)));
-  };
-
-  const addCandidate = () => {
-    setCandidates((prev) => [...prev, { title: "", author: "" }]);
+  const addCandidate = (book: PickedBook) => {
+    setCandidates((prev) => [...prev, book]);
   };
 
   const removeCandidate = (index: number) => {
-    if (candidates.length <= MIN_OPTIONS) return;
     setCandidates((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const isValid = candidates.every((c) => c.title.trim() && c.author.trim());
+  const isValid = candidates.length >= MIN_OPTIONS;
 
   const handleSubmit = async () => {
     if (!isValid) return;
     setSaving(true);
     try {
-      await onCreate(candidates.map((c) => ({ title: c.title.trim(), author: c.author.trim() })), mode);
+      await onCreate(candidates, mode);
       setOpen(false);
       setMode("draw");
-      setCandidates([{ title: "", author: "" }, { title: "", author: "" }]);
+      setCandidates([]);
     } finally {
       setSaving(false);
     }
@@ -68,7 +60,7 @@ export function CreatePollDialog({ onCreate }: CreatePollDialogProps) {
           Escolher próximo livro
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-[450px]">
+      <DialogContent className="sm:max-w-[450px] max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{mode === "draw" ? "Sorteio do próximo livro" : "Votação do próximo livro"}</DialogTitle>
           <DialogDescription>
@@ -104,34 +96,41 @@ export function CreatePollDialog({ onCreate }: CreatePollDialogProps) {
             </button>
           </div>
 
-          {candidates.map((candidate, index) => (
-            <div key={index} className="flex items-end gap-2">
-              <div className="flex-1 space-y-2">
-                <Label htmlFor={`title-${index}`}>Opção {index + 1}</Label>
-                <Input
-                  id={`title-${index}`}
-                  placeholder="Título"
-                  value={candidate.title}
-                  onChange={(e) => updateCandidate(index, 'title', e.target.value)}
-                />
-                <Input
-                  placeholder="Autora"
-                  value={candidate.author}
-                  onChange={(e) => updateCandidate(index, 'author', e.target.value)}
-                />
-              </div>
-              {candidates.length > MIN_OPTIONS && (
-                <Button variant="ghost" size="icon" onClick={() => removeCandidate(index)} className="mb-1">
-                  <X className="h-4 w-4" />
-                </Button>
-              )}
+          {candidates.length > 0 && (
+            <div className="space-y-2">
+              {candidates.map((candidate, index) => (
+                <Card key={index}>
+                  <CardContent className="p-3 flex items-center gap-3">
+                    {candidate.cover_url ? (
+                      <img
+                        src={candidate.cover_url}
+                        alt={candidate.title}
+                        className="w-9 h-12 object-cover rounded shrink-0"
+                      />
+                    ) : (
+                      <div className="w-9 h-12 rounded bg-muted shrink-0 flex items-center justify-center">
+                        <BookOpen className="h-4 w-4 text-muted-foreground" />
+                      </div>
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium truncate">{candidate.title}</p>
+                      <p className="text-xs text-muted-foreground truncate">{candidate.author}</p>
+                    </div>
+                    <Button variant="ghost" size="icon" onClick={() => removeCandidate(index)}>
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </CardContent>
+                </Card>
+              ))}
             </div>
-          ))}
+          )}
 
-          <Button variant="outline" size="sm" onClick={addCandidate} className="w-full">
-            <Plus className="h-4 w-4 mr-2" />
-            Adicionar opção
-          </Button>
+          <div className="space-y-2">
+            <p className="text-sm font-medium">
+              {candidates.length === 0 ? "Adicionar opções" : "Adicionar mais uma opção"}
+            </p>
+            <BookSearchPicker onPick={addCandidate} />
+          </div>
 
           <Button onClick={handleSubmit} disabled={!isValid || saving} className="w-full">
             {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}

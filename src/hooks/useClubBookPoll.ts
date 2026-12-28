@@ -10,6 +10,15 @@ type PollOption = Tables<'club_book_poll_options'>;
 type PollVote = Tables<'club_book_poll_votes'>;
 type PollMode = 'draw' | 'vote';
 
+interface PollCandidate {
+  title: string;
+  author: string;
+  cover_url?: string | null;
+  pages?: number | null;
+  genre?: string | null;
+  description?: string | null;
+}
+
 export const useClubBookPoll = (clubId: string, isCreator: boolean, onResolved?: () => void) => {
   const [poll, setPoll] = useState<Poll | null>(null);
   const [options, setOptions] = useState<PollOption[]>([]);
@@ -93,7 +102,7 @@ export const useClubBookPoll = (clubId: string, isCreator: boolean, onResolved?:
   }, [poll?.id, fetchPoll]);
 
   const createPoll = async (
-    candidates: { title: string; author: string; cover_url?: string | null }[],
+    candidates: PollCandidate[],
     mode: PollMode = 'draw'
   ) => {
     if (!user) return;
@@ -112,6 +121,9 @@ export const useClubBookPoll = (clubId: string, isCreator: boolean, onResolved?:
           title: c.title,
           author: c.author,
           cover_url: c.cover_url || null,
+          pages: c.pages ?? null,
+          genre: c.genre ?? null,
+          description: c.description ?? null,
         }))
       );
       if (optionsError) throw optionsError;
@@ -144,14 +156,17 @@ export const useClubBookPoll = (clubId: string, isCreator: boolean, onResolved?:
 
   // A policy de RLS já libera a criadora do clube inserir opções novas
   // enquanto o sorteio/votação está aberto - só faltava essa ação no front.
-  const addOption = async (title: string, author: string, coverUrl?: string | null) => {
+  const addOption = async (candidate: PollCandidate) => {
     if (!user || !poll) return;
     try {
       const { error } = await supabase.from('club_book_poll_options').insert({
         poll_id: poll.id,
-        title: title.trim(),
-        author: author.trim(),
-        cover_url: coverUrl || null,
+        title: candidate.title.trim(),
+        author: candidate.author.trim(),
+        cover_url: candidate.cover_url || null,
+        pages: candidate.pages ?? null,
+        genre: candidate.genre ?? null,
+        description: candidate.description ?? null,
       });
       if (error) throw error;
       await fetchPoll();
@@ -182,6 +197,9 @@ export const useClubBookPoll = (clubId: string, isCreator: boolean, onResolved?:
           title: winner.title,
           author: winner.author,
           cover_url: winner.cover_url,
+          pages: winner.pages,
+          genre: winner.genre,
+          description: winner.description,
           reading_status: 'want_to_read',
         })
         .select('id')

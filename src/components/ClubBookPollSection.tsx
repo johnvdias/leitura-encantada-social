@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -13,9 +12,10 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Plus, Dices, Vote, Loader2, Check } from "lucide-react";
+import { Dices, Vote, Loader2, Check } from "lucide-react";
 import { useClubBookPoll } from "@/hooks/useClubBookPoll";
 import { CreatePollDialog } from "@/components/CreatePollDialog";
+import { BookSearchPicker, PickedBook } from "@/components/BookSearchPicker";
 import { cn } from "@/lib/utils";
 
 interface ClubBookPollSectionProps {
@@ -40,17 +40,12 @@ export function ClubBookPollSection({ clubId, isCreator, onResolved }: ClubBookP
     totalVotes,
   } = useClubBookPoll(clubId, isCreator, onResolved);
 
-  const [newTitle, setNewTitle] = useState("");
-  const [newAuthor, setNewAuthor] = useState("");
   const [addingOption, setAddingOption] = useState(false);
 
-  const handleAddOption = async () => {
-    if (!newTitle.trim() || !newAuthor.trim()) return;
+  const handleAddOption = async (book: PickedBook) => {
     setAddingOption(true);
     try {
-      await addOption(newTitle, newAuthor);
-      setNewTitle("");
-      setNewAuthor("");
+      await addOption(book);
     } finally {
       setAddingOption(false);
     }
@@ -109,9 +104,21 @@ export function ClubBookPollSection({ clubId, isCreator, onResolved }: ClubBookP
               )}
             >
               <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0 flex-1">
-                  <p className="font-medium truncate">{option.title}</p>
-                  <p className="text-xs text-muted-foreground truncate">{option.author}</p>
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  {option.cover_url && (
+                    <img
+                      src={option.cover_url}
+                      alt={option.title}
+                      className="w-8 h-12 object-cover rounded shrink-0"
+                    />
+                  )}
+                  <div className="min-w-0">
+                    <p className="font-medium truncate">{option.title}</p>
+                    <p className="text-xs text-muted-foreground truncate">{option.author}</p>
+                    {option.pages && (
+                      <p className="text-xs text-muted-foreground/70">{option.pages} pág.</p>
+                    )}
+                  </div>
                 </div>
                 {option.id === poll.winning_option_id && (
                   <span className="text-xs font-medium text-primary shrink-0">
@@ -149,29 +156,9 @@ export function ClubBookPollSection({ clubId, isCreator, onResolved }: ClubBookP
         })}
 
         {isOpen && isCreator && (
-          <div className="flex items-end gap-2 pt-2 border-t">
-            <div className="flex-1 space-y-2">
-              <Input
-                placeholder="Título"
-                value={newTitle}
-                onChange={(e) => setNewTitle(e.target.value)}
-              />
-              <Input
-                placeholder="Autora"
-                value={newAuthor}
-                onChange={(e) => setNewAuthor(e.target.value)}
-              />
-            </div>
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={handleAddOption}
-              disabled={addingOption || !newTitle.trim() || !newAuthor.trim()}
-              className="mb-0.5"
-              title="Adicionar opção"
-            >
-              {addingOption ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-            </Button>
+          <div className="pt-2 border-t space-y-2">
+            <p className="text-sm font-medium">Adicionar mais um livro</p>
+            <BookSearchPicker onPick={handleAddOption} picking={addingOption} />
           </div>
         )}
 
