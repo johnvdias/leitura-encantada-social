@@ -2,6 +2,17 @@ import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Plus, Dices, Vote, Loader2, Check } from "lucide-react";
 import { useClubBookPoll } from "@/hooks/useClubBookPoll";
 import { CreatePollDialog } from "@/components/CreatePollDialog";
@@ -165,17 +176,51 @@ export function ClubBookPollSection({ clubId, isCreator, onResolved }: ClubBookP
         )}
 
         {isOpen && isCreator && !isVoteMode && (
-          <Button variant="outline" onClick={drawWinner} disabled={drawing} className="w-full">
-            {drawing ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Dices className="h-4 w-4 mr-2" />}
-            Sortear próximo livro
-          </Button>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="outline" disabled={drawing} className="w-full">
+                {drawing ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Dices className="h-4 w-4 mr-2" />}
+                Sortear próximo livro
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Sortear agora?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Isso vai sortear entre as {options.length} opções atuais e encerrar o sorteio - não dá pra
+                  adicionar mais livros depois. Confirma que já pode sortear?
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                <AlertDialogAction onClick={drawWinner}>Sim, sortear</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         )}
 
         {isOpen && isCreator && isVoteMode && (
-          <Button variant="outline" onClick={finishVote} disabled={drawing} className="w-full">
-            {drawing ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Vote className="h-4 w-4 mr-2" />}
-            Encerrar votação
-          </Button>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="outline" disabled={drawing} className="w-full">
+                {drawing ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Vote className="h-4 w-4 mr-2" />}
+                Encerrar votação
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Encerrar a votação agora?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Isso encerra a votação com as {options.length} opções atuais e escolhe quem tem mais votos -
+                  não dá pra adicionar mais livros depois. Confirma?
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                <AlertDialogAction onClick={finishVote}>Sim, encerrar</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         )}
 
         {!isOpen && isCreator && (
