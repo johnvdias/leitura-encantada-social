@@ -1285,6 +1285,7 @@ export type Database = {
           reading_streak_current: number
           reading_streak_freezes: number
           reading_streak_last_evaluated: string | null
+          reading_streak_last_frozen_date: string | null
           reading_streak_longest: number
           requires_avatar_setup: boolean
           shelf_theme: string
@@ -1305,6 +1306,7 @@ export type Database = {
           reading_streak_current?: number
           reading_streak_freezes?: number
           reading_streak_last_evaluated?: string | null
+          reading_streak_last_frozen_date?: string | null
           reading_streak_longest?: number
           requires_avatar_setup?: boolean
           shelf_theme?: string
@@ -1324,6 +1326,7 @@ export type Database = {
           reading_streak_current?: number
           reading_streak_freezes?: number
           reading_streak_last_evaluated?: string | null
+          reading_streak_last_frozen_date?: string | null
           reading_streak_longest?: number
           requires_avatar_setup?: boolean
           shelf_theme?: string
