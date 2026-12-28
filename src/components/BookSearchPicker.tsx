@@ -45,6 +45,7 @@ export function BookSearchPicker({ onPick, picking, placeholder }: BookSearchPic
   const [manualOpen, setManualOpen] = useState(false);
   const [manualTitle, setManualTitle] = useState("");
   const [manualAuthor, setManualAuthor] = useState("");
+  const [failedCovers, setFailedCovers] = useState<Set<string>>(new Set());
   const { toast } = useToast();
 
   const isDirectLookup = isValidIsbn(query.trim()) ||
@@ -151,8 +152,13 @@ export function BookSearchPicker({ onPick, picking, placeholder }: BookSearchPic
           {results.map((book) => (
             <Card key={book.id} className="overflow-hidden">
               <CardContent className="p-3 flex gap-3 items-center">
-                {book.cover_url ? (
-                  <img src={book.cover_url} alt={book.title} className="w-10 h-14 object-cover rounded shrink-0" />
+                {book.cover_url && !failedCovers.has(book.id) ? (
+                  <img
+                    src={book.cover_url}
+                    alt={book.title}
+                    className="w-10 h-14 object-cover rounded shrink-0"
+                    onError={() => setFailedCovers((prev) => new Set(prev).add(book.id))}
+                  />
                 ) : (
                   <div className="w-10 h-14 rounded bg-muted shrink-0 flex items-center justify-center">
                     <BookOpen className="h-4 w-4 text-muted-foreground" />

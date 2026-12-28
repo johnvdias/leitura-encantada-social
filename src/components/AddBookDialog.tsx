@@ -54,6 +54,7 @@ export function AddBookDialog({ onBookAdded }: AddBookDialogProps) {
   const [hasSearched, setHasSearched] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [formats, setFormats] = useState<Record<string, BookFormat>>({});
+  const [failedCovers, setFailedCovers] = useState<Set<string>>(new Set());
   const { user } = useAuth();
   const { toast } = useToast();
 
@@ -274,11 +275,12 @@ export function AddBookDialog({ onBookAdded }: AddBookDialogProps) {
                   <Card key={book.id} className="hover:shadow-md transition-shadow overflow-hidden">
                     <CardContent className="p-4">
                       <div className="flex gap-4">
-                        {book.cover_url ? (
+                        {book.cover_url && !failedCovers.has(book.id) ? (
                           <img
                             src={book.cover_url}
                             alt={book.title}
                             className="w-16 h-24 object-cover rounded border"
+                            onError={() => setFailedCovers((prev) => new Set(prev).add(book.id))}
                           />
                         ) : (
                           <div className="w-16 h-24 bg-muted rounded border flex items-center justify-center">
