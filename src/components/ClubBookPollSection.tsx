@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Dices, Vote, Loader2, Check } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Plus, Dices, Vote, Loader2, Check } from "lucide-react";
 import { useClubBookPoll } from "@/hooks/useClubBookPoll";
 import { CreatePollDialog } from "@/components/CreatePollDialog";
 import { cn } from "@/lib/utils";
@@ -18,6 +20,7 @@ export function ClubBookPollSection({ clubId, isCreator, onResolved }: ClubBookP
     loading,
     drawing,
     createPoll,
+    addOption,
     drawWinner,
     castVote,
     finishVote,
@@ -25,6 +28,22 @@ export function ClubBookPollSection({ clubId, isCreator, onResolved }: ClubBookP
     voteCounts,
     totalVotes,
   } = useClubBookPoll(clubId, isCreator, onResolved);
+
+  const [newTitle, setNewTitle] = useState("");
+  const [newAuthor, setNewAuthor] = useState("");
+  const [addingOption, setAddingOption] = useState(false);
+
+  const handleAddOption = async () => {
+    if (!newTitle.trim() || !newAuthor.trim()) return;
+    setAddingOption(true);
+    try {
+      await addOption(newTitle, newAuthor);
+      setNewTitle("");
+      setNewAuthor("");
+    } finally {
+      setAddingOption(false);
+    }
+  };
 
   if (loading) {
     return <p className="text-center text-muted-foreground py-6">Carregando...</p>;
@@ -117,6 +136,33 @@ export function ClubBookPollSection({ clubId, isCreator, onResolved }: ClubBookP
             </div>
           );
         })}
+
+        {isOpen && isCreator && (
+          <div className="flex items-end gap-2 pt-2 border-t">
+            <div className="flex-1 space-y-2">
+              <Input
+                placeholder="Título"
+                value={newTitle}
+                onChange={(e) => setNewTitle(e.target.value)}
+              />
+              <Input
+                placeholder="Autora"
+                value={newAuthor}
+                onChange={(e) => setNewAuthor(e.target.value)}
+              />
+            </div>
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={handleAddOption}
+              disabled={addingOption || !newTitle.trim() || !newAuthor.trim()}
+              className="mb-0.5"
+              title="Adicionar opção"
+            >
+              {addingOption ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+            </Button>
+          </div>
+        )}
 
         {isOpen && isCreator && !isVoteMode && (
           <Button variant="outline" onClick={drawWinner} disabled={drawing} className="w-full">

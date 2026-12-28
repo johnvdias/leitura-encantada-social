@@ -142,6 +142,25 @@ export const useClubBookPoll = (clubId: string, isCreator: boolean, onResolved?:
     }
   };
 
+  // A policy de RLS já libera a criadora do clube inserir opções novas
+  // enquanto o sorteio/votação está aberto - só faltava essa ação no front.
+  const addOption = async (title: string, author: string, coverUrl?: string | null) => {
+    if (!user || !poll) return;
+    try {
+      const { error } = await supabase.from('club_book_poll_options').insert({
+        poll_id: poll.id,
+        title: title.trim(),
+        author: author.trim(),
+        cover_url: coverUrl || null,
+      });
+      if (error) throw error;
+      await fetchPoll();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Não foi possível adicionar a opção.';
+      toast({ title: 'Erro', description: message, variant: 'destructive' });
+    }
+  };
+
   const resolvePoll = async (winner: PollOption) => {
     if (!user || !poll) return;
 
@@ -288,6 +307,7 @@ export const useClubBookPoll = (clubId: string, isCreator: boolean, onResolved?:
     loading,
     drawing,
     createPoll,
+    addOption,
     drawWinner,
     castVote,
     finishVote,
