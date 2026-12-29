@@ -145,15 +145,33 @@ export function ClubBookPollSection({ clubId, isCreator, onResolved }: ClubBookP
                   </Button>
                 )}
                 {isOpen && isCreator && (
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="shrink-0 h-8 w-8 text-muted-foreground hover:text-destructive"
-                    onClick={() => removeOption(option.id)}
-                    aria-label={`Remover "${option.title}" do sorteio`}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="shrink-0 h-8 w-8 text-muted-foreground hover:text-destructive"
+                        aria-label={`Remover "${option.title}" do sorteio`}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>Remover "{option.title}"?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          Essa opção sai {isVoteMode ? 'da votação' : 'do sorteio'} - se for engano, dá pra
+                          adicionar de novo depois pela busca.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                        <AlertDialogAction onClick={() => removeOption(option.id)}>
+                          Sim, remover
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
                 )}
               </div>
 
