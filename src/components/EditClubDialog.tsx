@@ -215,7 +215,10 @@ export function EditClubDialog({ club, onUpdate }: EditClubDialogProps) {
 
           <div className="space-y-2">
             <Label>Leitura Atual do Clube</Label>
-            <Select onValueChange={setCurrentBookId} value={currentBookId || undefined}>
+            <Select
+              onValueChange={(value) => setCurrentBookId(value === "none" ? null : value)}
+              value={currentBookId || "none"}
+            >
               <SelectTrigger>
                 <SelectValue placeholder="Selecione um livro" />
               </SelectTrigger>
