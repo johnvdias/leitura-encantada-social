@@ -12,7 +12,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Dices, Vote, Loader2, Check } from "lucide-react";
+import { Dices, Vote, Loader2, Check, BookOpen } from "lucide-react";
 import { useClubBookPoll } from "@/hooks/useClubBookPoll";
 import { CreatePollDialog } from "@/components/CreatePollDialog";
 import { BookSearchPicker, PickedBook } from "@/components/BookSearchPicker";
@@ -41,6 +41,7 @@ export function ClubBookPollSection({ clubId, isCreator, onResolved }: ClubBookP
   } = useClubBookPoll(clubId, isCreator, onResolved);
 
   const [addingOption, setAddingOption] = useState(false);
+  const [failedCovers, setFailedCovers] = useState<Set<string>>(new Set());
 
   const handleAddOption = async (book: PickedBook) => {
     setAddingOption(true);
@@ -105,12 +106,17 @@ export function ClubBookPollSection({ clubId, isCreator, onResolved }: ClubBookP
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-3 min-w-0 flex-1">
-                  {option.cover_url && (
+                  {option.cover_url && !failedCovers.has(option.id) ? (
                     <img
                       src={option.cover_url}
                       alt={option.title}
                       className="w-8 h-12 object-cover rounded shrink-0"
+                      onError={() => setFailedCovers((prev) => new Set(prev).add(option.id))}
                     />
+                  ) : (
+                    <div className="w-8 h-12 rounded bg-muted shrink-0 flex items-center justify-center">
+                      <BookOpen className="h-3.5 w-3.5 text-muted-foreground" />
+                    </div>
                   )}
                   <div className="min-w-0">
                     <p className="font-medium truncate">{option.title}</p>
