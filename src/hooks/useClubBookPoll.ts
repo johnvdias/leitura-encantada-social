@@ -176,6 +176,31 @@ export const useClubBookPoll = (clubId: string, isCreator: boolean, onResolved?:
     }
   };
 
+  const removeOption = async (optionId: string) => {
+    if (!user || !poll) return;
+    try {
+      const { error } = await supabase.from('club_book_poll_options').delete().eq('id', optionId);
+      if (error) throw error;
+      await fetchPoll();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Não foi possível remover a opção.';
+      toast({ title: 'Erro', description: message, variant: 'destructive' });
+    }
+  };
+
+  const deletePoll = async () => {
+    if (!user || !poll) return;
+    try {
+      const { error } = await supabase.from('club_book_polls').delete().eq('id', poll.id);
+      if (error) throw error;
+      toast({ title: 'Sorteio excluído', description: 'O sorteio/votação foi removido.' });
+      await fetchPoll();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Não foi possível excluir o sorteio.';
+      toast({ title: 'Erro', description: message, variant: 'destructive' });
+    }
+  };
+
   const resolvePoll = async (winner: PollOption) => {
     if (!user || !poll) return;
 
@@ -326,6 +351,8 @@ export const useClubBookPoll = (clubId: string, isCreator: boolean, onResolved?:
     drawing,
     createPoll,
     addOption,
+    removeOption,
+    deletePoll,
     drawWinner,
     castVote,
     finishVote,

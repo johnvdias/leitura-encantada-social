@@ -12,7 +12,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Dices, Vote, Loader2, Check, BookOpen } from "lucide-react";
+import { Dices, Vote, Loader2, Check, BookOpen, Trash2 } from "lucide-react";
 import { useClubBookPoll } from "@/hooks/useClubBookPoll";
 import { CreatePollDialog } from "@/components/CreatePollDialog";
 import { BookSearchPicker, PickedBook } from "@/components/BookSearchPicker";
@@ -32,6 +32,8 @@ export function ClubBookPollSection({ clubId, isCreator, onResolved }: ClubBookP
     drawing,
     createPoll,
     addOption,
+    removeOption,
+    deletePoll,
     drawWinner,
     castVote,
     finishVote,
@@ -142,6 +144,17 @@ export function ClubBookPollSection({ clubId, isCreator, onResolved }: ClubBookP
                     {isMyVote ? "Votado" : "Votar"}
                   </Button>
                 )}
+                {isOpen && isCreator && (
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="shrink-0 h-8 w-8 text-muted-foreground hover:text-destructive"
+                    onClick={() => removeOption(option.id)}
+                    aria-label={`Remover "${option.title}" do sorteio`}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                )}
               </div>
 
               {isVoteMode && (
@@ -220,6 +233,30 @@ export function ClubBookPollSection({ clubId, isCreator, onResolved }: ClubBookP
           <div className="pt-2">
             <CreatePollDialog onCreate={createPoll} />
           </div>
+        )}
+
+        {isCreator && (
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="ghost" className="w-full text-muted-foreground hover:text-destructive">
+                <Trash2 className="h-4 w-4 mr-2" />
+                Excluir {isVoteMode ? 'votação' : 'sorteio'}
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Excluir {isVoteMode ? 'esta votação' : 'este sorteio'}?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Isso apaga {isOpen ? 'as opções e os votos atuais' : 'o resultado'} pra sempre - não dá pra
+                  desfazer. Depois disso não vai ter mais nenhum sorteio/votação em andamento no clube.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                <AlertDialogAction onClick={deletePoll}>Sim, excluir</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         )}
       </CardContent>
     </Card>
