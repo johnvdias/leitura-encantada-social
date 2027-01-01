@@ -14,12 +14,11 @@ import {
   drawDecorativeBackdrop,
 } from "./canvasImageUtils";
 
-// Ícones grandes recortados de verdade da imagem de referência que o
-// usuário mandou (não desenhados à mão) - carregados uma vez e reusados em
-// toda geração, igual as fontes. A grade de estatísticas virou só texto (sem
-// ícone por bloco), então só sobram os dois usados fora dela.
+// Ícone grande recortado de verdade da imagem de referência que o usuário
+// mandou (não desenhado à mão) - carregado uma vez e reusado em toda
+// geração, igual as fontes. É o único que ainda sobrevive: a grade de
+// estatísticas virou só texto e o livro decorativo atrás do número saiu.
 const ICON_PATHS = {
-  book: '/retrospective-icons/book.png',
   favoriteBadge: '/retrospective-icons/favorite_badge.png',
 } as const;
 
@@ -290,15 +289,6 @@ export const generateRetrospectiveImageBlob = async (
   }
 
   cursorY += 170;
-  // Livro decorativo grande e translúcido atrás do número - um eco visual
-  // do livro aberto da referência, sem brigar com a legibilidade do número.
-  if (icons.book) {
-    ctx.save();
-    ctx.globalAlpha = 0.16;
-    drawIconImage(ctx, icons.book, WIDTH / 2, cursorY - 70, 340);
-    ctx.restore();
-  }
-
   ctx.font = `700 170px "${DISPLAY_FONT}", sans-serif`;
   ctx.fillStyle = textColor;
   ctx.fillText(String(data.stats.completedCount), WIDTH / 2, cursorY);
