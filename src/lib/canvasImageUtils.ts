@@ -28,13 +28,25 @@ export const fitText = (ctx: CanvasRenderingContext2D, text: string, maxWidth: n
   return `${truncated}…`;
 };
 
+// Muitos hosts de capa (Google Books, por exemplo) não liberam CORS - o
+// canvas fica "tainted" e toBlob() falha. Pra qualquer URL absoluta (http/
+// https) passamos pela edge function image-proxy, que rebusca a imagem no
+// servidor e devolve com Access-Control-Allow-Origin liberado; caminhos
+// locais (ícones do próprio app) continuam indo direto, sem proxy.
+const SUPABASE_URL = 'https://bvhkqcuhdpbtjvwmebcq.supabase.co';
+
+const toProxiedImageUrl = (url: string): string => {
+  if (!/^https?:\/\//i.test(url)) return url;
+  return `${SUPABASE_URL}/functions/v1/image-proxy?url=${encodeURIComponent(url)}`;
+};
+
 export const loadImage = (url: string): Promise<HTMLImageElement | null> =>
   new Promise((resolve) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
-    img.src = url;
+    img.src = toProxiedImageUrl(url);
   });
 
 export const drawImageCover = (

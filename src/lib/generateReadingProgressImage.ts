@@ -80,15 +80,24 @@ const wrapText = (
 
 // Capas vêm de fontes externas (Google Books, Open Library) que nem sempre
 // liberam CORS - quando isso acontece o canvas fica "tainted" e toBlob()
-// falha. Por isso qualquer erro de carga aqui devolve null, e quem chama
-// desenha um placeholder no lugar em vez de quebrar a geração inteira.
+// falha. Por isso qualquer URL absoluta passa pela edge function
+// image-proxy (rebusca a imagem no servidor e devolve com CORS liberado);
+// mesmo assim, qualquer erro de carga devolve null, e quem chama desenha um
+// placeholder no lugar em vez de quebrar a geração inteira.
+const SUPABASE_URL = 'https://bvhkqcuhdpbtjvwmebcq.supabase.co';
+
+const toProxiedImageUrl = (url: string): string => {
+  if (!/^https?:\/\//i.test(url)) return url;
+  return `${SUPABASE_URL}/functions/v1/image-proxy?url=${encodeURIComponent(url)}`;
+};
+
 const loadCoverImage = (url: string): Promise<HTMLImageElement | null> =>
   new Promise((resolve) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
-    img.src = url;
+    img.src = toProxiedImageUrl(url);
   });
 
 const drawCoverPlaceholder = (
