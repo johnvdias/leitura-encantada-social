@@ -10,28 +10,16 @@ import {
   drawSparkle,
   drawStar,
   drawBookIcon,
-  drawTrophyIcon,
-  drawCalendarIcon,
-  drawSunIcon,
-  drawHashIcon,
   drawBadgeSquare,
   drawDecorativeBackdrop,
-  drawTrendUpIcon,
 } from "./canvasImageUtils";
-
-type IconDrawFn = (ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number, color: string) => void;
 
 // Ícones grandes recortados de verdade da imagem de referência que o
 // usuário mandou (não desenhados à mão) - carregados uma vez e reusados em
-// toda geração, igual as fontes.
+// toda geração, igual as fontes. A grade de estatísticas virou só texto (sem
+// ícone por bloco), então só sobram os dois usados fora dela.
 const ICON_PATHS = {
   book: '/retrospective-icons/book.png',
-  trophy: '/retrospective-icons/trophy.png',
-  booksStack: '/retrospective-icons/books_stack.png',
-  flame: '/retrospective-icons/flame.png',
-  calendar: '/retrospective-icons/calendar.png',
-  medal: '/retrospective-icons/medal.png',
-  sun: '/retrospective-icons/sun.png',
   favoriteBadge: '/retrospective-icons/favorite_badge.png',
 } as const;
 
@@ -91,7 +79,7 @@ const WIDTH = 1080;
 // período), nunca a contagem. Isso deixa a altura calculável sem precisar
 // desenhar duas vezes.
 const TILES_TOTAL = 7;
-const TILE_HEIGHT = 170;
+const TILE_HEIGHT = 128;
 const TILE_GAP = 24;
 
 // Open Sans em tudo (título, número de destaque e corpo) - precisa ser
@@ -403,31 +391,20 @@ export const generateRetrospectiveImageBlob = async (
   // Grade de estatísticas - "média por mês" e "mês com mais livros" só
   // existem numa retrospectiva de ANO (stats vem null do Dialog quando o
   // período é um mês), e aí aparecem como "—" em vez de sumir da grade,
-  // pra manter o layout sempre com o mesmo número de blocos. Cada bloco
-  // tem o ícone grande "glossy" (o visual principal) e um ícone pequeno
-  // liso ao lado do valor, pra reforçar a categoria sem repetir o mesmo
-  // desenho em dois tamanhos.
+  // pra manter o layout sempre com o mesmo número de blocos. Só texto (valor
+  // + rótulo), sem ícone por bloco.
   cursorY += 50;
-  const tiles: {
-    glossyIcon: HTMLImageElement | null;
-    smallIcon: IconDrawFn;
-    smallIconColor: string;
-    value: string;
-    label: string;
-  }[] = [
-    { glossyIcon: icons.book, smallIcon: drawBookIcon, smallIconColor: '#7c3aed', value: data.stats.topGenre || '—', label: 'Gênero favorito' },
-    { glossyIcon: icons.trophy, smallIcon: drawTrophyIcon, smallIconColor: '#d97706', value: data.stats.topAuthor || '—', label: 'Autora mais lida' },
-    { glossyIcon: icons.booksStack, smallIcon: drawHashIcon, smallIconColor: '#0ea5e9', value: String(data.stats.totalPagesRead), label: 'Páginas lidas' },
-    { glossyIcon: icons.flame, smallIcon: drawTrendUpIcon, smallIconColor: '#0ea5e9', value: `${data.stats.longestStreak} dia(s)`, label: 'Maior Jornada' },
+  const tiles: { value: string; label: string }[] = [
+    { value: data.stats.topGenre || '—', label: 'Gênero favorito' },
+    { value: data.stats.topAuthor || '—', label: 'Autora mais lida' },
+    { value: String(data.stats.totalPagesRead), label: 'Páginas lidas' },
+    { value: `${data.stats.longestStreak} dia(s)`, label: 'Maior Jornada' },
     {
-      glossyIcon: icons.calendar,
-      smallIcon: drawCalendarIcon,
-      smallIconColor: '#10b981',
       value: data.stats.avgPagesPerMonth !== null ? String(data.stats.avgPagesPerMonth) : '—',
       label: 'Média de páginas/mês',
     },
-    { glossyIcon: icons.medal, smallIcon: drawStar, smallIconColor: '#eab308', value: data.stats.bestMonthLabel || '—', label: 'Mês com mais livros' },
-    { glossyIcon: icons.sun, smallIcon: drawSunIcon, smallIconColor: '#eab308', value: String(data.stats.avgPagesPerDay), label: 'Média de páginas/dia' },
+    { value: data.stats.bestMonthLabel || '—', label: 'Mês com mais livros' },
+    { value: String(data.stats.avgPagesPerDay), label: 'Média de páginas/dia' },
   ];
 
   const gridLeft = 80;
@@ -443,33 +420,17 @@ export const generateRetrospectiveImageBlob = async (
     roundRect(ctx, x, y, tileWidth, TILE_HEIGHT, 28);
     ctx.fill();
 
-    const iconCenterX = x + 78;
+    const tileCenterX = x + tileWidth / 2;
     const tileCenterY = y + TILE_HEIGHT / 2;
-    if (tile.glossyIcon) {
-      drawIconImage(ctx, tile.glossyIcon, iconCenterX, tileCenterY, 96);
-    }
 
-    ctx.strokeStyle = 'rgba(80, 40, 120, 0.12)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(x + 148, y + 26);
-    ctx.lineTo(x + 148, y + TILE_HEIGHT - 26);
-    ctx.stroke();
-
-    const textX = x + 172;
-    const smallIconSize = 24;
-
-    ctx.textAlign = 'left';
-    tile.smallIcon(ctx, textX + smallIconSize / 2, tileCenterY - 24, smallIconSize, tile.smallIconColor);
-
-    ctx.font = `600 28px "${DISPLAY_FONT}", sans-serif`;
-    ctx.fillStyle = 'hsl(340, 15%, 12%)';
-    ctx.fillText(fitText(ctx, tile.value, tileWidth - (textX - x) - 24 - smallIconSize - 10), textX + smallIconSize + 10, tileCenterY - 15);
-
-    ctx.font = `400 20px "${BODY_FONT}", sans-serif`;
-    ctx.fillStyle = 'hsl(340, 15%, 35%)';
-    ctx.fillText(fitText(ctx, tile.label, tileWidth - (textX - x) - 24), textX, tileCenterY + 28);
     ctx.textAlign = 'center';
+    ctx.font = `600 32px "${DISPLAY_FONT}", sans-serif`;
+    ctx.fillStyle = 'hsl(340, 15%, 12%)';
+    ctx.fillText(fitText(ctx, tile.value, tileWidth - 56), tileCenterX, tileCenterY - 10);
+
+    ctx.font = `400 21px "${BODY_FONT}", sans-serif`;
+    ctx.fillStyle = 'hsl(340, 15%, 35%)';
+    ctx.fillText(fitText(ctx, tile.label, tileWidth - 56), tileCenterX, tileCenterY + 26);
   });
 
   cursorY += tileRows * TILE_HEIGHT + (tileRows - 1) * TILE_GAP + 60;
