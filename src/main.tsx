@@ -34,16 +34,55 @@ registerSW({
 })
 
 let hasReloaded = false;
+
+// Evita recarregar em cima de alguém digitando num campo ou com um diálogo
+// aberto (ex: buscando um livro pra adicionar no sorteio do clube) - um
+// reload nesse momento apaga o que a pessoa tava preenchendo sem aviso.
+const isSafeToReload = () => {
+  const active = document.activeElement;
+  const isEditing =
+    active instanceof HTMLElement &&
+    (active.tagName === 'INPUT' ||
+      active.tagName === 'TEXTAREA' ||
+      active.tagName === 'SELECT' ||
+      active.isContentEditable);
+  const dialogOpen = document.querySelector('[role="dialog"], [role="alertdialog"]') !== null;
+  return !isEditing && !dialogOpen;
+};
+
+const reloadForUpdate = () => {
+  if (hasReloaded) return;
+  hasReloaded = true;
+  try {
+    sessionStorage.setItem(APP_UPDATED_FLAG_KEY, '1');
+  } catch {
+    // sessionStorage indisponível; o reload ainda funciona normalmente.
+  }
+  window.location.reload();
+};
+
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (hasReloaded) return;
-    hasReloaded = true;
-    try {
-      sessionStorage.setItem(APP_UPDATED_FLAG_KEY, '1');
-    } catch {
-      // sessionStorage indisponível; o reload ainda funciona normalmente.
+
+    if (isSafeToReload()) {
+      reloadForUpdate();
+      return;
     }
-    window.location.reload();
+
+    // Adia o reload e vai rechecando até não ter mais ninguém digitando/com
+    // diálogo aberto - a atualização já foi baixada e instalada, só falta
+    // trocar o bundle em memória da aba num momento seguro.
+    const retry = setInterval(() => {
+      if (hasReloaded) {
+        clearInterval(retry);
+        return;
+      }
+      if (isSafeToReload()) {
+        clearInterval(retry);
+        reloadForUpdate();
+      }
+    }, 3000);
   });
 }
 
