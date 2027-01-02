@@ -18,6 +18,7 @@ import { CreateClubScheduleDialog } from "@/components/CreateClubScheduleDialog"
 import { ClubSchedulesSection } from "@/components/ClubSchedulesSection";
 import { ClubInviteDialog } from "@/components/ClubInviteDialog";
 import { ClubBookPollSection } from "@/components/ClubBookPollSection";
+import { ClubReadingQueueSection } from "@/components/ClubReadingQueueSection";
 import { ClubRankings } from "@/components/ClubRankings";
 import { ClubCompetitionSection } from "@/components/ClubCompetitionSection";
 import { ClubAwardsSection } from "@/components/ClubAwardsSection";
@@ -291,6 +292,8 @@ const ClubePage = () => {
             </CardContent>
         )}
       </Card>
+
+      {isMember && <ClubReadingQueueSection clubId={club.id} isCreator={isCreator} onPromoted={fetchClubData} />}
 
       {isMember ? (
         <Tabs defaultValue="discussions">

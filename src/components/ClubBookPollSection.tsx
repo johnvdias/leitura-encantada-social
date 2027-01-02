@@ -12,6 +12,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dices, Vote, Loader2, Check, BookOpen, Trash2 } from "lucide-react";
 import { useClubBookPoll } from "@/hooks/useClubBookPoll";
 import { CreatePollDialog } from "@/components/CreatePollDialog";
@@ -34,7 +35,7 @@ export function ClubBookPollSection({ clubId, isCreator, onResolved }: ClubBookP
     addOption,
     removeOption,
     deletePoll,
-    drawWinner,
+    drawWinners,
     castVote,
     finishVote,
     myVote,
@@ -44,6 +45,7 @@ export function ClubBookPollSection({ clubId, isCreator, onResolved }: ClubBookP
 
   const [addingOption, setAddingOption] = useState(false);
   const [failedCovers, setFailedCovers] = useState<Set<string>>(new Set());
+  const [drawCount, setDrawCount] = useState(1);
 
   const handleAddOption = async (book: PickedBook) => {
     setAddingOption(true);
@@ -200,27 +202,45 @@ export function ClubBookPollSection({ clubId, isCreator, onResolved }: ClubBookP
         )}
 
         {isOpen && isCreator && !isVoteMode && (
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button variant="outline" disabled={drawing} className="w-full">
-                {drawing ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Dices className="h-4 w-4 mr-2" />}
-                Sortear próximo livro
-              </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>Sortear agora?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  Isso vai sortear entre as {options.length} opções atuais e encerrar o sorteio - não dá pra
-                  adicionar mais livros depois. Confirma que já pode sortear?
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                <AlertDialogAction onClick={drawWinner}>Sim, sortear</AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+          <div className="space-y-2">
+            {options.length > 1 && (
+              <div className="flex items-center gap-2">
+                <p className="text-sm text-muted-foreground shrink-0">Sortear quantos livros?</p>
+                <Select value={String(drawCount)} onValueChange={(v) => setDrawCount(Number(v))}>
+                  <SelectTrigger className="w-20">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Array.from({ length: Math.min(options.length, 5) }, (_, i) => i + 1).map((n) => (
+                      <SelectItem key={n} value={String(n)}>{n}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="outline" disabled={drawing} className="w-full">
+                  {drawing ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Dices className="h-4 w-4 mr-2" />}
+                  {drawCount > 1 ? `Sortear ${drawCount} livros` : 'Sortear próximo livro'}
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Sortear agora?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    {drawCount > 1
+                      ? `Isso vai sortear ${drawCount} livros entre as ${options.length} opções atuais e encerrar o sorteio - não dá pra adicionar mais livros depois. O primeiro sorteado vira a leitura atual do clube, os outros ${drawCount - 1} entram na fila de leitura. Confirma?`
+                      : `Isso vai sortear entre as ${options.length} opções atuais e encerrar o sorteio - não dá pra adicionar mais livros depois. Confirma que já pode sortear?`}
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                  <AlertDialogAction onClick={() => drawWinners(drawCount)}>Sim, sortear</AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </div>
         )}
 
         {isOpen && isCreator && isVoteMode && (

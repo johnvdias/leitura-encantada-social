@@ -201,37 +201,42 @@ export const useClubBookPoll = (clubId: string, isCreator: boolean, onResolved?:
     }
   };
 
-  const resolvePoll = async (winner: PollOption) => {
-    if (!user || !poll) return;
-
+  // Acha (ou cria) a linha em `books` que representa essa opção pra um
+  // usuário - usado tanto pro vencedor principal quanto pros que entram na
+  // fila de leitura, já que os dois viram um livro "quero ler" na estante.
+  const ensureBookForOption = async (option: PollOption): Promise<string> => {
     const { data: existingBook } = await supabase
       .from('books')
       .select('id')
-      .eq('user_id', user.id)
-      .ilike('title', winner.title)
-      .ilike('author', winner.author)
+      .eq('user_id', user!.id)
+      .ilike('title', option.title)
+      .ilike('author', option.author)
       .maybeSingle();
 
-    let bookId = existingBook?.id;
+    if (existingBook?.id) return existingBook.id;
 
-    if (!bookId) {
-      const { data: newBook, error: bookError } = await supabase
-        .from('books')
-        .insert({
-          user_id: user.id,
-          title: winner.title,
-          author: winner.author,
-          cover_url: winner.cover_url,
-          pages: winner.pages,
-          genre: winner.genre,
-          description: winner.description,
-          reading_status: 'want_to_read',
-        })
-        .select('id')
-        .single();
-      if (bookError) throw bookError;
-      bookId = newBook.id;
-    }
+    const { data: newBook, error: bookError } = await supabase
+      .from('books')
+      .insert({
+        user_id: user!.id,
+        title: option.title,
+        author: option.author,
+        cover_url: option.cover_url,
+        pages: option.pages,
+        genre: option.genre,
+        description: option.description,
+        reading_status: 'want_to_read',
+      })
+      .select('id')
+      .single();
+    if (bookError) throw bookError;
+    return newBook.id;
+  };
+
+  const resolvePoll = async (winner: PollOption) => {
+    if (!user || !poll) return;
+
+    const bookId = await ensureBookForOption(winner);
 
     const { error: clubError } = await supabase
       .from('clubs')
@@ -265,14 +270,39 @@ export const useClubBookPoll = (clubId: string, isCreator: boolean, onResolved?:
     onResolved?.();
   };
 
-  const drawWinner = async () => {
+  // Sorteia `count` livros distintos de uma vez: o primeiro vira a leitura
+  // atual do clube (igual drawWinner) e os demais entram na fila de
+  // leitura (club_reading_queue), na ordem sorteada.
+  const drawWinners = async (count: number) => {
     if (!user || !poll || options.length === 0 || !isCreator) return;
+    const n = Math.max(1, Math.min(count, options.length));
 
     setDrawing(true);
     try {
-      const winner = options[Math.floor(Math.random() * options.length)];
-      await resolvePoll(winner);
-      toast({ title: 'Sorteio feito! 🎉', description: `"${winner.title}" é a nova leitura do clube.` });
+      const shuffled = [...options].sort(() => Math.random() - 0.5);
+      const winners = shuffled.slice(0, n);
+      const [first, ...rest] = winners;
+
+      await resolvePoll(first);
+
+      if (rest.length > 0) {
+        const restBookIds = await Promise.all(rest.map((option) => ensureBookForOption(option)));
+        const { error: queueError } = await supabase.from('club_reading_queue').insert(
+          restBookIds.map((bookId, index) => ({
+            club_id: clubId,
+            book_id: bookId,
+            position: index + 1,
+          }))
+        );
+        if (queueError) throw queueError;
+      }
+
+      const titles = winners.map((w) => `"${w.title}"`).join(', ');
+      toast({
+        title: n === 1 ? 'Sorteio feito! 🎉' : `Sorteio de ${n} livros feito! 🎉`,
+        description: n === 1 ? `${titles} é a nova leitura do clube.` : `${titles} - "${first.title}" já é a leitura atual, os outros entraram na fila.`,
+      });
+      await fetchPoll();
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Não foi possível fazer o sorteio.';
       toast({ title: 'Erro', description: message, variant: 'destructive' });
@@ -353,7 +383,7 @@ export const useClubBookPoll = (clubId: string, isCreator: boolean, onResolved?:
     addOption,
     removeOption,
     deletePoll,
-    drawWinner,
+    drawWinners,
     castVote,
     finishVote,
     myVote,

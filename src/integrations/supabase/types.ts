@@ -716,6 +716,46 @@ export type Database = {
           },
         ]
       }
+      club_reading_queue: {
+        Row: {
+          book_id: string
+          club_id: string
+          created_at: string
+          id: string
+          position: number
+        }
+        ComputedFields: never
+        Insert: {
+          book_id: string
+          club_id: string
+          created_at?: string
+          id?: string
+          position: number
+        }
+        Update: {
+          book_id?: string
+          club_id?: string
+          created_at?: string
+          id?: string
+          position?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_reading_queue_book_id_fkey"
+            columns: ["book_id"]
+            isOneToOne: false
+            referencedRelation: "books"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_reading_queue_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       club_reading_schedules: {
         Row: {
           book_id: string | null
