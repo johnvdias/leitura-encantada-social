@@ -6,7 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
-import { UserMinus, Hourglass, BookPlus, Check } from "lucide-react";
+import { UserMinus, Hourglass, BookPlus, Check, X, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
@@ -71,6 +71,7 @@ const ClubePage = () => {
   const [readProgress, setReadProgress] = useState<{ completed: number; total: number } | null>(null);
   const [hasBookInShelf, setHasBookInShelf] = useState(false);
   const [addingToShelf, setAddingToShelf] = useState(false);
+  const [removingCurrentBook, setRemovingCurrentBook] = useState(false);
 
   const isCreator = club?.creator_id === user?.id;
 
@@ -207,6 +208,40 @@ const ClubePage = () => {
     }
   };
 
+  // Tira o livro atual do clube - se tiver outro "também em leitura"
+  // (club_reading_queue), ele assume o lugar de leitura atual; senão fica
+  // sem leitura atual nenhuma. Assim dá pra ir excluindo até sobrar só um.
+  const handleRemoveCurrentBook = async () => {
+    if (!club) return;
+    setRemovingCurrentBook(true);
+    try {
+      const { data: next } = await supabase
+        .from('club_reading_queue')
+        .select('id, book_id')
+        .eq('club_id', club.id)
+        .order('position', { ascending: true })
+        .limit(1)
+        .maybeSingle();
+
+      const { error: clubError } = await supabase
+        .from('clubs')
+        .update({ current_book_id: next?.book_id ?? null })
+        .eq('id', club.id);
+      if (clubError) throw clubError;
+
+      if (next) {
+        const { error: queueError } = await supabase.from('club_reading_queue').delete().eq('id', next.id);
+        if (queueError) throw queueError;
+      }
+
+      await fetchClubData();
+    } catch (error) {
+      toast({ title: "Erro", description: "Não foi possível remover essa leitura.", variant: "destructive" });
+    } finally {
+      setRemovingCurrentBook(false);
+    }
+  };
+
   const handleLeaveClub = async () => {
     if (!user || !club) return;
     try {
@@ -278,6 +313,18 @@ const ClubePage = () => {
                                 Adicionar à minha estante
                             </Button>
                         )
+                    )}
+                    {isCreator && (
+                        <Button
+                            size="icon"
+                            variant="ghost"
+                            className="shrink-0 text-muted-foreground hover:text-destructive"
+                            onClick={handleRemoveCurrentBook}
+                            disabled={removingCurrentBook}
+                            aria-label={`Remover "${club.books.title}" da leitura atual`}
+                        >
+                            {removingCurrentBook ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />}
+                        </Button>
                     )}
                 </div>
                 {readProgress && readProgress.total > 0 && (
