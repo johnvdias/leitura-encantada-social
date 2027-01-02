@@ -293,7 +293,7 @@ const ClubePage = () => {
         )}
       </Card>
 
-      {isMember && <ClubReadingQueueSection clubId={club.id} isCreator={isCreator} onPromoted={fetchClubData} />}
+      {isMember && <ClubReadingQueueSection clubId={club.id} isCreator={isCreator} />}
 
       {isMember ? (
         <Tabs defaultValue="discussions">

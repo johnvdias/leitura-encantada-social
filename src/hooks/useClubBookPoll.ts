@@ -270,9 +270,10 @@ export const useClubBookPoll = (clubId: string, isCreator: boolean, onResolved?:
     onResolved?.();
   };
 
-  // Sorteia `count` livros distintos de uma vez: o primeiro vira a leitura
-  // atual do clube (igual drawWinner) e os demais entram na fila de
-  // leitura (club_reading_queue), na ordem sorteada.
+  // Sorteia `count` livros distintos de uma vez: todos viram leitura atual do
+  // clube ao mesmo tempo, com o mesmo destaque - o primeiro fica em
+  // clubs.current_book_id (igual drawWinner) e os demais em
+  // club_reading_queue, que a UI mostra junto, sem distinção.
   const drawWinners = async (count: number): Promise<boolean> => {
     if (!user || !poll || options.length === 0 || !isCreator) return false;
     const n = Math.max(1, Math.min(count, options.length));
@@ -295,12 +296,23 @@ export const useClubBookPoll = (clubId: string, isCreator: boolean, onResolved?:
           }))
         );
         if (queueError) throw queueError;
+
+        notifyClubMembers({
+          clubId,
+          excludeUserId: user.id,
+          type: 'club_poll',
+          title: '🎲 Sorteio feito!',
+          content: `${rest.map((w) => `"${w.title}"`).join(', ')} também ${rest.length === 1 ? 'é leitura atual' : 'são leituras atuais'} do clube!`,
+          relatedId: clubId,
+        }).catch(() => {
+          // Notificar é best-effort; o resultado já foi salvo.
+        });
       }
 
       const titles = winners.map((w) => `"${w.title}"`).join(', ');
       toast({
         title: n === 1 ? 'Sorteio feito! 🎉' : `Sorteio de ${n} livros feito! 🎉`,
-        description: n === 1 ? `${titles} é a nova leitura do clube.` : `${titles} - "${first.title}" já é a leitura atual, os outros entraram na fila.`,
+        description: n === 1 ? `${titles} é a nova leitura do clube.` : `${titles} agora são as leituras atuais do clube.`,
       });
       await fetchPoll();
       return true;

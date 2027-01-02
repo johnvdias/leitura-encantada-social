@@ -244,7 +244,7 @@ export function ClubBookPollSection({ clubId, isCreator, onResolved }: ClubBookP
                   <AlertDialogTitle>Sortear agora?</AlertDialogTitle>
                   <AlertDialogDescription>
                     {drawCount > 1
-                      ? `Isso vai sortear ${drawCount} livros entre as ${options.length} opções atuais e encerrar o sorteio - não dá pra adicionar mais livros depois. O primeiro sorteado vira a leitura atual do clube, os outros ${drawCount - 1} entram na fila de leitura. Confirma?`
+                      ? `Isso vai sortear ${drawCount} livros entre as ${options.length} opções atuais e encerrar o sorteio - não dá pra adicionar mais livros depois. Os ${drawCount} livros sorteados viram leituras atuais do clube ao mesmo tempo. Confirma?`
                       : `Isso vai sortear entre as ${options.length} opções atuais e encerrar o sorteio - não dá pra adicionar mais livros depois. Confirma que já pode sortear?`}
                   </AlertDialogDescription>
                 </AlertDialogHeader>

@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { BookOpen, ArrowUpCircle, X, Loader2 } from "lucide-react";
+import { BookOpen, X, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
-import { notifyClubMembers } from "@/lib/notifyClubMembers";
 
 interface QueueItem {
   id: string;
@@ -21,14 +19,15 @@ interface QueueItem {
 interface ClubReadingQueueSectionProps {
   clubId: string;
   isCreator: boolean;
-  onPromoted?: () => void;
 }
 
-export function ClubReadingQueueSection({ clubId, isCreator, onPromoted }: ClubReadingQueueSectionProps) {
+// Quando o sorteio do clube escolhe mais de um livro, o primeiro vira
+// clubs.current_book_id e os demais ficam aqui - mas todos contam igualmente
+// como "leitura atual" do clube, sem distinção de destaque nem fila/promoção.
+export function ClubReadingQueueSection({ clubId, isCreator }: ClubReadingQueueSectionProps) {
   const [items, setItems] = useState<QueueItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const { user } = useAuth();
   const { toast } = useToast();
 
   const fetchQueue = useCallback(async () => {
@@ -52,40 +51,6 @@ export function ClubReadingQueueSection({ clubId, isCreator, onPromoted }: ClubR
     fetchQueue();
   }, [fetchQueue]);
 
-  const promoteItem = async (item: QueueItem) => {
-    if (!user || !item.books) return;
-    setBusyId(item.id);
-    try {
-      const { error: clubError } = await supabase
-        .from('clubs')
-        .update({ current_book_id: item.book_id })
-        .eq('id', clubId);
-      if (clubError) throw clubError;
-
-      const { error: deleteError } = await supabase.from('club_reading_queue').delete().eq('id', item.id);
-      if (deleteError) throw deleteError;
-
-      notifyClubMembers({
-        clubId,
-        excludeUserId: user.id,
-        type: 'club_poll',
-        title: '📖 Nova leitura do clube!',
-        content: `"${item.books.title}" é a nova leitura do clube!`,
-        relatedId: clubId,
-      }).catch(() => {
-        // Notificar é best-effort.
-      });
-
-      await fetchQueue();
-      onPromoted?.();
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Não foi possível atualizar a leitura atual.';
-      toast({ title: 'Erro', description: message, variant: 'destructive' });
-    } finally {
-      setBusyId(null);
-    }
-  };
-
   const removeItem = async (item: QueueItem) => {
     setBusyId(item.id);
     try {
@@ -93,7 +58,7 @@ export function ClubReadingQueueSection({ clubId, isCreator, onPromoted }: ClubR
       if (error) throw error;
       await fetchQueue();
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Não foi possível remover da fila.';
+      const message = error instanceof Error ? error.message : 'Não foi possível remover essa leitura.';
       toast({ title: 'Erro', description: message, variant: 'destructive' });
     } finally {
       setBusyId(null);
@@ -105,7 +70,7 @@ export function ClubReadingQueueSection({ clubId, isCreator, onPromoted }: ClubR
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Próximos na fila</CardTitle>
+        <CardTitle className="text-base">Também em leitura no clube</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         {items.map((item) => (
@@ -126,28 +91,16 @@ export function ClubReadingQueueSection({ clubId, isCreator, onPromoted }: ClubR
               <p className="text-xs text-muted-foreground truncate">{item.books?.author}</p>
             </div>
             {isCreator && (
-              <div className="flex items-center gap-1 shrink-0">
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  className="h-8 w-8"
-                  disabled={busyId === item.id}
-                  onClick={() => promoteItem(item)}
-                  aria-label={`Tornar "${item.books?.title}" a leitura atual`}
-                >
-                  {busyId === item.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUpCircle className="h-4 w-4" />}
-                </Button>
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                  disabled={busyId === item.id}
-                  onClick={() => removeItem(item)}
-                  aria-label={`Remover "${item.books?.title}" da fila`}
-                >
-                  <X className="h-4 w-4" />
-                </Button>
-              </div>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
+                disabled={busyId === item.id}
+                onClick={() => removeItem(item)}
+                aria-label={`Remover "${item.books?.title}" da leitura atual`}
+              >
+                {busyId === item.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />}
+              </Button>
             )}
           </div>
         ))}
