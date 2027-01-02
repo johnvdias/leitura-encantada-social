@@ -273,8 +273,8 @@ export const useClubBookPoll = (clubId: string, isCreator: boolean, onResolved?:
   // Sorteia `count` livros distintos de uma vez: o primeiro vira a leitura
   // atual do clube (igual drawWinner) e os demais entram na fila de
   // leitura (club_reading_queue), na ordem sorteada.
-  const drawWinners = async (count: number) => {
-    if (!user || !poll || options.length === 0 || !isCreator) return;
+  const drawWinners = async (count: number): Promise<boolean> => {
+    if (!user || !poll || options.length === 0 || !isCreator) return false;
     const n = Math.max(1, Math.min(count, options.length));
 
     setDrawing(true);
@@ -303,9 +303,11 @@ export const useClubBookPoll = (clubId: string, isCreator: boolean, onResolved?:
         description: n === 1 ? `${titles} é a nova leitura do clube.` : `${titles} - "${first.title}" já é a leitura atual, os outros entraram na fila.`,
       });
       await fetchPoll();
+      return true;
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Não foi possível fazer o sorteio.';
       toast({ title: 'Erro', description: message, variant: 'destructive' });
+      return false;
     } finally {
       setDrawing(false);
     }

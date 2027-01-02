@@ -14,10 +14,19 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dices, Vote, Loader2, Check, BookOpen, Trash2 } from "lucide-react";
+import confetti from "canvas-confetti";
 import { useClubBookPoll } from "@/hooks/useClubBookPoll";
 import { CreatePollDialog } from "@/components/CreatePollDialog";
 import { BookSearchPicker, PickedBook } from "@/components/BookSearchPicker";
 import { cn } from "@/lib/utils";
+
+// Dois estouros, um de cada canto inferior, nas cores do app (roxo/dourado/
+// rosa) - usado quando o sorteio do clube revela os livros escolhidos.
+const fireConfetti = () => {
+  const colors = ['#8b5cf6', '#6d28d9', '#f5b800', '#ff8fb8'];
+  confetti({ particleCount: 90, spread: 70, origin: { x: 0.2, y: 0.6 }, colors });
+  confetti({ particleCount: 90, spread: 70, origin: { x: 0.8, y: 0.6 }, colors });
+};
 
 interface ClubBookPollSectionProps {
   clubId: string;
@@ -54,6 +63,11 @@ export function ClubBookPollSection({ clubId, isCreator, onResolved }: ClubBookP
     } finally {
       setAddingOption(false);
     }
+  };
+
+  const handleDraw = async () => {
+    const success = await drawWinners(drawCount);
+    if (success) fireConfetti();
   };
 
   if (loading) {
@@ -236,7 +250,7 @@ export function ClubBookPollSection({ clubId, isCreator, onResolved }: ClubBookP
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                   <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                  <AlertDialogAction onClick={() => drawWinners(drawCount)}>Sim, sortear</AlertDialogAction>
+                  <AlertDialogAction onClick={handleDraw}>Sim, sortear</AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>
